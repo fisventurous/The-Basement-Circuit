@@ -98,8 +98,7 @@ let currentFighter = null;
 let rematch = 0;
 let lastFightTape = null;
 let ticket = null;
-let displayedChallenger = null;
-let inkHousePortraits = false;
+let petePortraitFighter = null;
 let cornerSketch = null;
 
 const artSets = { unknown: unknowns, pete: petes, venue: venues };
@@ -390,8 +389,7 @@ returnCornerButton?.addEventListener("click", () => {
         rematch = 0;
         lastFightTape = null;
         ticket = null;
-        displayedChallenger = null;
-        inkHousePortraits = false;
+        petePortraitFighter = null;
         cornerSketch = null;
         releasePortrait(homeAvatar);
         releasePortrait(awayAvatar);
@@ -535,10 +533,9 @@ function portraitProblem({ problem, status }) {
     return `Pollinations rejected the image request (HTTP ${status}).`;
 }
 
-function showPortraitFailure(panel, attempts, keptEarlierPortrait) {
+function showPortraitFailure(panel, attempts) {
     const last = attempts.at(-1);
-    const visibleArt = keptEarlierPortrait ? " Showing Pete’s portrait from an earlier bout." : " Showing the house sketch.";
-    panel.querySelector("[data-portrait-status]").textContent = portraitProblem(last) + visibleArt;
+    panel.querySelector("[data-portrait-status]").textContent = portraitProblem(last) + " Showing the house sketch.";
     const details = panel.querySelector("details");
     details.querySelector("ul").replaceChildren(...attempts.map((attempt) => {
         const item = document.createElement("li");
@@ -554,25 +551,24 @@ function showPortraitFailure(panel, attempts, keptEarlierPortrait) {
 }
 
 async function inkPortrait(fighter, isPete) {
+    const seriesFighter = currentFighter;
     const panel = resetPortraitCheck(isPete);
     const note = panel.querySelector("[data-portrait-status]");
     const avatar = isPete ? awayAvatar : homeAvatar;
-    const keptEarlierPortrait = isPete && Boolean(avatar.querySelector("img"));
     const token = getAccessToken();
     if (!token) {
         note.textContent = "Reconnect Pollinations to generate this portrait.";
         return;
     }
-    note.textContent = keptEarlierPortrait ? "Inking Pete’s new outfit. Showing his earlier portrait."
-        : isPete ? "Inking Pete’s portrait…" : "Inking your portrait…";
+    note.textContent = isPete ? "Inking Pete’s portrait…" : "Inking your portrait…";
     const { url, attempts } = await loadFighterAvatar(fighter, isPete, token, isPete ? ticket.seed : "");
     const image = new Image();
     if (url) {
         image.src = url;
-        image.alt = isPete ? fighter.title : fighter.name || "Contender";
+        image.alt = fighter.name || "Contender";
     }
     const ready = url && await image.decode().then(() => true, () => false);
-    if (fighter !== (isPete ? displayedChallenger : currentFighter)) {
+    if (seriesFighter !== currentFighter) {
         if (url) URL.revokeObjectURL(url);
         return;
     }
@@ -581,7 +577,7 @@ async function inkPortrait(fighter, isPete) {
             URL.revokeObjectURL(url);
             attempts.at(-1).problem = "unreadable";
         }
-        showPortraitFailure(panel, attempts, keptEarlierPortrait);
+        showPortraitFailure(panel, attempts);
         return;
     }
     note.textContent = "";
@@ -601,7 +597,6 @@ async function inkPortrait(fighter, isPete) {
 
 function renderChallengerCard(rumour) {
     const challenger = makeChallenger(rumour, rematch, ticket);
-    displayedChallenger = challenger;
     if (challengerName) challengerName.textContent = challenger.name;
     const billing = $("[data-house-billing]");
     billing.textContent = challenger.title;
@@ -634,18 +629,10 @@ function renderChallengerCard(rumour) {
     drawing.innerHTML = petePortrait(artwork.pete, challenger.kit);
     const portrait = drawing.content.firstElementChild;
     cornerSketch = cropPortrait(portrait);
-    if (!inkHousePortraits || !awayAvatar.querySelector("img")) {
-        releasePortrait(awayAvatar);
-        stageAwayArt.replaceChildren(portrait);
-        awayAvatar.replaceChildren(cornerSketch);
-    }
-    awayAvatar.setAttribute("aria-label", `Inspect ${challenger.title} portrait`);
-    resetPortraitCheck(true);
-    if (inkHousePortraits) void inkPortrait(challenger, true);
+    return { challenger, portrait };
 }
 
 function showDossier(line, fighter, fromPollinations = false, rumour = CORNER_RUMOURS[currentRumourIndex]) {
-    inkHousePortraits = fromPollinations;
     currentFighter = fighter;
     lineInput.readOnly = true;
     form.querySelector("[type='submit']").disabled = true;
@@ -710,7 +697,13 @@ function showDossier(line, fighter, fromPollinations = false, rumour = CORNER_RU
         return chip;
     }));
     renderContenderPortrait(fighter, fromPollinations);
-    renderChallengerCard(rumour);
+    const { challenger, portrait } = renderChallengerCard(rumour);
+    releasePortrait(awayAvatar);
+    stageAwayArt.replaceChildren(portrait);
+    awayAvatar.replaceChildren(cornerSketch.cloneNode(true));
+    resetPortraitCheck(true);
+    petePortraitFighter = fromPollinations ? challenger : null;
+    if (petePortraitFighter) void inkPortrait(petePortraitFighter, true);
     $("[data-fight-status]").textContent = fromPollinations ? "Card inked by Pollinations." : "Local rules preview · no credit used.";
     fightPanel.hidden = false;
     boutResult.hidden = true;
@@ -1255,21 +1248,21 @@ function openZoom(isChallenger) {
     zoomDialog.dataset.corner = isChallenger ? "away" : "home";
     const stageArt = isChallenger ? stageAwayArt : stageHomeArt;
     const avatarEl = isChallenger ? awayAvatar : homeAvatar;
-    const fighter = isChallenger ? displayedChallenger : currentFighter;
+    const name = isChallenger ? "Pigeon Pete" : currentFighter?.name || artwork.unknown.name;
     const img = stageArt?.querySelector("img") || avatarEl?.querySelector("img");
     const svg = stageArt?.querySelector("svg") || avatarEl?.querySelector("svg");
     if (zoomMedia) {
         if (img) {
             const portrait = document.createElement("img");
             portrait.src = img.src;
-            portrait.alt = fighter?.name || "Portrait";
+            portrait.alt = name;
             zoomMedia.replaceChildren(portrait);
         } else if (svg) {
             zoomMedia.replaceChildren(svg.cloneNode(true));
         }
     }
     if (zoomTag) zoomTag.textContent = isChallenger ? "HOUSE CHAMPION PORTRAIT" : "CONTENDER PORTRAIT";
-    if (zoomName) zoomName.textContent = isChallenger ? fighter?.title || "Pigeon Pete" : fighter?.name || artwork.unknown.name;
+    if (zoomName) zoomName.textContent = name;
     zoomDialog.showModal();
 }
 
@@ -1278,7 +1271,7 @@ awayAvatar?.addEventListener("click", () => openZoom(true));
 for (const button of document.querySelectorAll("[data-portrait-retry]")) {
     const isPete = button.closest("[data-portrait-check]").dataset.portraitCheck === "away";
     button.addEventListener("click", () => {
-        const fighter = isPete ? displayedChallenger : currentFighter;
+        const fighter = isPete ? petePortraitFighter : currentFighter;
         if (fighter) void inkPortrait(fighter, isPete);
     });
 }

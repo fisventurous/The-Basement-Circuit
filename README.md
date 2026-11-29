@@ -14,7 +14,7 @@ Every fight night pits your custom contender against the house veteran, Pigeon P
 2. **Ink Your Contender**: Describe your fighter in a single punchy line (up to 80 characters). The matchmaker translates your concept into attributes (Power, Speed, Guard), a bespoke stamina pool, and signature moves.
 3. **Fight the 3-Bout Card**: Each bout runs up to 7 rounds of momentum-driven action, featuring stamina fatigue, clinch work, and sudden-death tiebreakers.
 4. **Read Pete’s corner.** Each series shuffles Canal Lock, Rooftop and Sunday Best Pete. Before round four, read his stance and call Push, Brace or Gamble. A contender who prepared for the rumour can spend it instead, or wait for a riskier try in round six. Pete keeps his guard up in later bouts after a distraction lands.
-5. **Inspect the portraits.** Connected play inks your contender and a fresh portrait of Pete in each bout’s kit. Click either portrait for a closer look. Practice and shared tapes use the house sketches.
+5. **Inspect the portraits.** Connected play inks your contender and Pete in his opening kit, then keeps both portraits for all three bouts. Click either portrait for a closer look. Practice and shared tapes use the house sketches.
 
 ![The Matchmaker's Programme](the-basement-circuit-ss.webp)
 

@@ -2,6 +2,8 @@
 
 A retro text-driven fight simulator and tactical card battler set in an underground boxing ring.
 
+Each refresh pairs one of five illustrated Unknowns with one of five looks for Pigeon Pete, in one of five cellar venues. Practice keeps the chosen art throughout the series. Shared tapes carry the chosen venue and illustrations.
+
 ![The Basement Circuit - Main Event Arena](the-basement-circuit-ss-main.webp)
 
 ## How It Works

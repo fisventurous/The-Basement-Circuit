@@ -602,6 +602,7 @@ function combatant(fighter, isHome) {
     const maxHp = Number(fighter.maxHp) || (56 + fighter.stats.guard * 4);
     return {
         ...fighter,
+        stats: { ...fighter.stats },
         isHome,
         baseSpeed: fighter.stats.speed,
         maxHp,

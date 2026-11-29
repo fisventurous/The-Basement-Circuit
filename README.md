@@ -11,15 +11,15 @@ Every fight night pits your custom contender against the house veteran, Pigeon P
 1. **Scout the Corner Whisper**: Inspect Pete's active tell, vice, or habit before inking your card, or bribe the cellar informant for an unscripted AI leak.
 2. **Ink Your Contender**: Describe your fighter in a single punchy line (up to 80 characters). The matchmaker translates your concept into attributes (Power, Speed, Guard), a bespoke stamina pool, and signature moves.
 3. **Fight the 3-Bout Card**: Each bout runs up to 7 rounds of momentum-driven action, featuring stamina fatigue, clinch work, and sudden-death tiebreakers.
-4. **Corner Adjustments**: Between bouts, adapt your ring approach: press the attack, tuck your chin, or gamble on a haymaker to exploit Pete's shifts.
-5. **Dossiers & Portraits**: Generate retro pulp comic portraits for both corners, inspectable in detail via the interactive zoom viewer.
+4. **Read Pete’s corner.** Each series shuffles Canal Lock, Rooftop and Sunday Best Pete. Before round four, read his stance and call Push, Brace or Gamble. A contender who prepared for the rumour can spend it instead, or wait for a riskier try in round six. Pete keeps his guard up in later bouts after a distraction lands.
+5. **Inspect the portraits.** Each of Pete’s three kits has its own local illustration. Connected players can also generate a portrait for their contender. Click either portrait for a closer look.
 
 ![The Matchmaker's Programme](the-basement-circuit-ss.webp)
 
 ## Powered by Pollinations
 
 - **Fighter Generation**: `openai/gpt-5.4-nano` extracts structured stats, combat moves, and flaw exploits from natural-language descriptions via `https://gen.pollinations.ai/v1/chat/completions` ([`src/pollinations.js`](src/pollinations.js)).
-- **Card Portraits**: `black-forest-labs/flux.1.1-pro` (with `tongyi-mai/z-image-turbo` fallback) renders stylised retro comic portraits for each fighter via `https://gen.pollinations.ai/image/` ([`src/pollinations.js`](src/pollinations.js)).
+- **Contender portraits** use `black-forest-labs/flux.1.1-pro` with `tongyi-mai/z-image-turbo` as a fallback. Pete’s portraits are available in practice and on shared tapes.
 - Players connect their account through **Pollinations Pay** using OAuth with PKCE. Live AI requests spend from the player's Pollinations balance ([`src/auth.js`](src/auth.js)).
 
 ## Running Locally

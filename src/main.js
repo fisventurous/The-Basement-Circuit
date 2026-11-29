@@ -1,7 +1,7 @@
 // Pollinations API Gateway: https://gen.pollinations.ai
-import { makeFighter, makeChallenger, restoreFighter, simulateFight, validateContenderLine, CORNER_RUMOURS, PETE_TAGLINES, HOME_TAGLINES } from "./engine.js?v=circuit8";
+import { makeFighter, makeChallenger, restoreFighter, simulateFight, validateContenderLine, CORNER_RUMOURS, PETE_TAGLINES, HOME_TAGLINES } from "./engine.js?v=circuit9";
 import { connectPollinations, disconnectPollinations, getAccessToken, takeDraft } from "./auth.js?v=circuit6";
-import { forgeFighter, loadFighterAvatar, generateCustomRumour } from "./pollinations.js?v=circuit7";
+import { forgeFighter, loadFighterAvatar, generateCustomRumour } from "./pollinations.js?v=circuit9";
 import { isSoundEnabled, toggleSound, playBell, playHit, playExploit, playMiss, playWin, playLoss } from "./audio.js?v=circuit6";
 
 const $ = (selector) => document.querySelector(selector);

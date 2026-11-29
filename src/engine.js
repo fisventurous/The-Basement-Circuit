@@ -375,7 +375,7 @@ const CORNER_RUMOURS = [
         hint: "lens, magnifying glass, warped glass, prism, or spectacles",
         pattern: /\b(lens(?:es)?|magnif(?:y|ying)|glass|spectacles|bifocals|prism|curved)\b/i,
         strength: "Distorted magnifying lens",
-        moves: [{ name: "Glass glare", kind: "trick" }, { name: "Magnified blow", kind: "strike" }, { name: "Curved defense", kind: "brace" }],
+        moves: [{ name: "Glass glare", kind: "trick" }, { name: "Magnified blow", kind: "strike" }, { name: "Curved defence", kind: "brace" }],
         counterText: (actor) => `${actor.name} peers through a heavy magnifying monocle. To Pete's eyes, the opponent has grown ten times larger.`,
         preset: {
             title: "Hallucinating Pete",

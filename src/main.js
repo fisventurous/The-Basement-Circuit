@@ -165,7 +165,7 @@ bribeButton?.addEventListener("click", async () => {
     const token = getAccessToken();
     if (!token) {
         status.classList.remove("is-scout-warning");
-        status.textContent = "Connect your Pollen pass to bribe the informant for live AI rumours.";
+        status.textContent = "Connect Pollinations to bribe the informant for live AI rumours.";
         connectButton.focus({ preventScroll: true });
         return;
     }
@@ -374,7 +374,7 @@ connectButton.addEventListener("click", async () => {
     if (getAccessToken()) {
         disconnectPollinations();
         renderAuthState();
-        status.textContent = "Pollen disconnected on this device.";
+        status.textContent = "Pollinations disconnected on this device.";
         return;
     }
     try {
@@ -555,11 +555,11 @@ function showDossier(line, fighter, fromPollinations = false) {
     }));
     renderAvatar(homeAvatar, fighter, false);
     renderChallengerCard(CORNER_RUMOURS[currentRumourIndex]);
-    $("[data-fight-status]").textContent = fromPollinations ? "Inked by Pollinations · one text call." : "Local rules preview · no Pollen used.";
+    $("[data-fight-status]").textContent = fromPollinations ? "Inked by Pollinations · one text call." : "Local rules preview · no credit used.";
     fightPanel.hidden = false;
     boutResult.hidden = true;
     if (resultStampWrap) resultStampWrap.hidden = true;
-    status.textContent = fromPollinations ? "Your fighter’s on the card. Pick a corner call." : "Practice card ready. Connect Pollen to let the artist take a turn.";
+    status.textContent = fromPollinations ? "Your fighter’s on the card. Pick a corner call." : "Practice card ready. Connect Pollinations to let the artist take a turn.";
     fightPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
@@ -897,8 +897,8 @@ function openSharedFight() {
 
 function renderAuthState() {
     const connected = Boolean(getAccessToken());
-    authState.textContent = connected ? "POLLEN PASS ACTIVE" : "LOCAL CORNER";
-    connectButton.textContent = connected ? "DISCONNECT" : "CONNECT POLLEN";
+    authState.textContent = connected ? "POLLINATIONS CONNECTED" : "LOCAL CORNER";
+    connectButton.textContent = connected ? "DISCONNECT" : "CONNECT POLLINATIONS";
     connectButton.setAttribute("aria-label", connected ? "Disconnect Pollinations on this device" : "Connect your Pollinations account");
     const submitButton = form.querySelector("[type='submit']");
     if (!lineInput.readOnly) submitButton.textContent = connected ? "Ink with Pollinations" : "Make practice card";

@@ -93,13 +93,13 @@ export async function forgeFighter(line, token, rumour = null) {
         });
     } catch (error) {
         throw new Error(error instanceof Error && error.name === "AbortError"
-            ? "The card press timed out. Check your Pollen usage before trying the line again."
+            ? "The card press timed out. Check your Pollinations usage before trying the line again."
             : "Couldn’t reach the Pollinations press. Check your connection and try again.");
     } finally {
         window.clearTimeout(timeout);
     }
-    if (response.status === 401) throw new Error("Your Pollen pass expired. Reconnect before inking another fighter.");
-    if (response.status === 402) throw new Error("Your approved Pollen budget is used up. Check your Pollinations account to continue.");
+    if (response.status === 401) throw new Error("Your Pollinations session expired. Reconnect before inking another fighter.");
+    if (response.status === 402) throw new Error("Your approved key budget is used up. Check your Pollinations account to continue.");
     if (!response.ok) throw new Error(`The card press is taking a breather (${response.status}). Try again in a moment.`);
     let data;
     try {
@@ -122,7 +122,7 @@ export async function forgeFighter(line, token, rumour = null) {
 }
 
 export async function generateCustomRumour(token) {
-    if (!token) throw new Error("A Pollen pass is required to bribe the cellar informant.");
+    if (!token) throw new Error("Connect Pollinations to bribe the cellar informant.");
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 25000);
     const angles = [
@@ -186,8 +186,8 @@ Return ONLY valid JSON matching this schema:
     } finally {
         window.clearTimeout(timeout);
     }
-    if (response.status === 401) throw new Error("Your Pollen pass expired. Reconnect before bribing the informant.");
-    if (response.status === 402) throw new Error("Your approved Pollen budget is used up.");
+    if (response.status === 401) throw new Error("Your Pollinations session expired. Reconnect before bribing the informant.");
+    if (response.status === 402) throw new Error("Your approved key budget is used up.");
     if (!response.ok) throw new Error(`The informant took a breather (${response.status}). Try again.`);
     let data;
     try {

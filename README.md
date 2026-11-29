@@ -20,7 +20,7 @@ Every fight night pits your custom contender against the house veteran, Pigeon P
 
 - **Fighter Generation**: `openai/gpt-5.4-nano` extracts structured stats, combat moves, and flaw exploits from natural-language descriptions via `https://gen.pollinations.ai/v1/chat/completions` ([`src/pollinations.js`](src/pollinations.js)).
 - **Card Portraits**: `black-forest-labs/flux.1.1-pro` (with `tongyi-mai/z-image-turbo` fallback) renders stylised retro comic portraits for each fighter via `https://gen.pollinations.ai/image/` ([`src/pollinations.js`](src/pollinations.js)).
-- **Pollen Auth**: Native OAuth PKCE flow allowing players to connect their own Pollinations pass directly in the browser ([`src/auth.js`](src/auth.js)).
+- Players connect their account through **Pollinations Pay** using OAuth with PKCE. Live AI requests spend from the player's Pollinations balance ([`src/auth.js`](src/auth.js)).
 
 ## Running Locally
 

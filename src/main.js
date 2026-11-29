@@ -59,6 +59,7 @@ const homeAvatar = $("[data-home-avatar]");
 const awayAvatar = $("[data-away-avatar]");
 const stageHomeArt = $("[data-stage-home-art]");
 const stageAwayArt = $("[data-stage-away-art]");
+const ringRopes = $(".ring-ropes");
 const defaultHomeSvg = stageHomeArt?.querySelector("svg")?.outerHTML ?? "";
 const defaultAwaySvg = stageAwayArt?.querySelector("svg")?.outerHTML ?? "";
 const challengerName = $("[data-challenger-name]");
@@ -287,7 +288,7 @@ form.addEventListener("submit", async (event) => {
             form.setAttribute("aria-busy", "false");
             return;
         }
-        ticket = { seed: crypto.getRandomValues(new Uint32Array(1))[0], wary: false, counterRound: 0 };
+        ticket = { seed: crypto.getRandomValues(new Uint32Array(1))[0], wary: false, adapts: true, counterRound: 0 };
         showDossier(currentLine, fighter, Boolean(token));
     } catch (error) {
         clearInterval(forgeTimer);
@@ -496,6 +497,8 @@ function renderChallengerCard(rumour) {
     const billing = $("[data-house-billing]");
     billing.textContent = challenger.title;
     billing.hidden = false;
+    const memory = $("[data-house-memory]");
+    memory.textContent = ticket?.wary ? rematchRead(rumour.id, ticket.adapts) : "";
     awayLookBadge.textContent = challenger.title;
     if (awayHpVal) awayHpVal.textContent = `${challenger.maxHp} HP`;
     if (awayHpBar) awayHpBar.style.width = "100%";
@@ -652,13 +655,32 @@ function wait(ms) {
     return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
-async function callFromCorner(round, read, prepared) {
+const cornerProps = {
+    clocks: ["Wind the watch", "Pete’s plugged his ears with cotton wool."],
+    horns: ["Sound the horn", "Pete’s come back in earmuffs."],
+    crisps: ["Crinkle the packet", "Pete’s already eaten. There’s salt on his gloves."],
+    mirrors: ["Flash the mirror", "Pete’s chalked over every shiny buckle."],
+    water: ["Soak his wings", "Pete’s waxed his feathers against the splash."],
+    whistles: ["Blow the whistle", "Pete’s pulled his cap down over his ears."],
+    umbrellas: ["Open the umbrella", "Pete’s keeping one eye on the umbrella catch."],
+    balloons: ["Pop the balloon", "Pete’s braced for the pop before the bell even goes."],
+};
+
+function rematchRead(id, adapts) {
+    if (!adapts) return "Pete remembers your last distraction and keeps his guard up.";
+    const detail = cornerProps[id]?.[1] ?? "Pete keeps a wing free for the trick that caught him last time.";
+    return detail + " He’s watching your hands. Push in round four to catch him looking.";
+}
+
+async function callFromCorner(round, read, prepared, rumour) {
     const options = round === 6 ? ["rumour", "hold"] : ["push", "brace", "gamble"];
     if (round === 4 && prepared) options.push("rumour");
     for (const button of cornerBreak.querySelectorAll("[data-call]")) {
         button.hidden = !options.includes(button.dataset.call);
     }
     $("#corner-heading").textContent = `Before round ${round}`;
+    const prop = cornerBreak.querySelector("[data-call='rumour'] b");
+    prop.textContent = rumour.action || cornerProps[rumour.id]?.[0] || rumour.moves?.[0]?.name || "Spring the rumour";
     $("[data-corner-sketch]").replaceChildren(cornerSketch.cloneNode(true));
     $("[data-corner-read]").textContent = read;
     cornerBreak.hidden = false;
@@ -720,10 +742,10 @@ async function playFight(replay = null) {
         if (ticket && round !== bout.log[index - 1]?.round
             && (round === 4 || (round === 6 && prepared && ticket.counterRound !== 4))) {
             const read = round === 4 ? bout.challenger.tell : "Last chance. Pete’s watching your hands now. A distraction is easier to spot.";
-            const reminder = prepared && ticket.wary ? " Pete remembers your last distraction and keeps his guard up." : "";
+            const reminder = prepared && ticket.wary && round === 4 ? " " + rematchRead(activeRumour.id, ticket.adapts) : "";
             const tip = round === 4 && prepared ? " Spring the rumour now or save it for a riskier try in round six." : "";
             if (!replay) {
-                const call = await callFromCorner(round, read + reminder + tip, prepared);
+                const call = await callFromCorner(round, read + reminder + tip, prepared, activeRumour);
                 if (round === 4) tactic = call;
                 if (call === "rumour") ticket.counterRound = round;
                 // Choices only affect the coming round. The ticket reproduces the rounds already shown.
@@ -757,6 +779,12 @@ async function playFight(replay = null) {
         }
 
         if (event.damage > 0) {
+            if (!reducedMotion && (event.critical || event.counter || event.damage >= 15)) {
+                ringRopes.animate([
+                    { transform: "translateY(0)" }, { transform: "translateY(4px)" },
+                    { transform: "translateY(-2px)" }, { transform: "translateY(0)" },
+                ], { duration: 260, easing: "ease-out" });
+            }
             const defender = event.isHome ? cornerAway : cornerHome;
             if (defender) {
                 defender.classList.remove("is-hit");
@@ -959,7 +987,7 @@ function renderTape(records = readTape()) {
 }
 
 function recordFight(fighter, rumour) {
-    const tape = { v: 3, line: currentLine, tactic, rematch, rumourId: rumour.id, fighter, ticket };
+    const tape = { v: 4, line: currentLine, tactic, rematch, rumourId: rumour.id, fighter, ticket };
     if (rumour.id.startsWith("ai-whisper-")) {
         tape.rumour = {
             question: rumour.question,
@@ -1040,9 +1068,9 @@ function openSharedFight() {
         status.textContent = tapeUnavailable;
         return;
     }
-    if (![1, 2, 3].includes(tape?.v) || typeof tape.line !== "string" || !tape.line.trim()
+    if (![1, 2, 3, 4].includes(tape?.v) || typeof tape.line !== "string" || !tape.line.trim()
         || tape.line.length > 80 || (tape.v >= 2 && !validTapeFighter(tape.fighter))
-        || (tape.v === 3 && !validCornerTicket(tape))) {
+        || (tape.v >= 3 && !validCornerTicket(tape))) {
         status.textContent = tapeUnavailable;
         return;
     }
@@ -1052,7 +1080,7 @@ function openSharedFight() {
         return;
     }
     currentLine = tape.line.trim().replace(/\s+/g, " ");
-    ticket = tape.v === 3 ? tape.ticket : null;
+    ticket = tape.v >= 3 ? { ...tape.ticket, adapts: tape.v >= 4 } : null;
     tactic = ticket ? tape.tactic : ["push", "brace", "gamble"].includes(tape.tactic) ? tape.tactic : "push";
     rematch = Number.isInteger(tape.rematch) && tape.rematch >= 0 && tape.rematch < MAX_BOUTS ? tape.rematch : 0;
     boutNumber = rematch + 1;

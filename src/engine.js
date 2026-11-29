@@ -750,7 +750,10 @@ function attack(actor, target, moveData, random, round, activeRumour) {
     let tacticScale = 1;
     if (tactic) {
         actor.cornerCalled = true;
-        if (tactic === "push") tacticScale = actor.ticket ? 1.35 : 1.2;
+        if (tactic === "push") {
+            tacticScale = actor.ticket ? 1.35 : 1.2;
+            if (actor.ticket?.adapts && actor.ticket.wary) tacticScale += 0.12;
+        }
         if (tactic === "gamble") tacticScale = actor.ticket
             ? (random() < 0.45 ? 1.9 : 0.45)
             : (random() < 0.35 ? 1.6 : 0.6);

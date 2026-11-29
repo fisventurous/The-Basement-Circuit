@@ -205,6 +205,7 @@ Invent an unscripted, funny, hyper-specific cellar rumour revealing Pete's bizar
 Return ONLY valid JSON matching this schema:
 {
   "question": "A punchy 1-sentence gossip question about where Pete was seen and what spooked him.",
+  "action": "A short button label starting with a verb, describing how the player springs this exact trick (for example, Wind the watch).",
   "clue": "One short sentence of specific advice telling the contender what to bring or do to exploit it.",
   "hint": "3 to 5 comma-separated keywords representing the counter (e.g. 'harmonica, blues, music, chords')",
   "keywords": ["array", "of", "4", "to", "7", "lowercase", "keyword", "stems"],
@@ -256,6 +257,7 @@ Return ONLY valid JSON matching this schema:
         scout: "✦ INFORMANT TIP",
         question: normaliseText(parsed.question, 140) || "Pete’s hiding a dark secret down by the coal cellar.",
         clue: normaliseText(parsed.clue, 180) || "Catch him off-guard before he gets his footing.",
+        action: normaliseText(parsed.action, 40) || "Spring the rumour",
         hint: normaliseText(parsed.hint, 100) || kwList.map(britishSpelling).join(", "),
         pattern: regexPattern,
         strength: normaliseText(parsed.strength, 60) || "Informant's Leaked Word",

@@ -1021,6 +1021,11 @@ h1 em {
     flex-wrap: wrap;
 }
 
+.form-status a {
+    color: inherit;
+    text-decoration: underline;
+}
+
 .form-status.is-scout-warning {
     color: var(--red);
 }

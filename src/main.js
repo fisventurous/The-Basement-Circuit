@@ -1,7 +1,7 @@
 // Pollinations API Gateway: https://gen.pollinations.ai
 import { makeFighter, makeChallenger, restoreFighter, simulateFight, validateContenderLine, CORNER_RUMOURS, PETE_TAGLINES, HOME_TAGLINES } from "./engine.js?v=circuit6";
 import { connectPollinations, disconnectPollinations, getAccessToken, takeDraft } from "./auth.js?v=circuit6";
-import { forgeFighter, getFighterAvatarUrl, loadFighterAvatar, generateCustomRumour } from "./pollinations.js?v=circuit6";
+import { forgeFighter, getFighterAvatarUrl, loadFighterAvatar, generateCustomRumour } from "./pollinations.js?v=circuit7";
 import { isSoundEnabled, toggleSound, playBell, playHit, playExploit, playMiss, playWin, playLoss } from "./audio.js?v=circuit6";
 
 const $ = (selector) => document.querySelector(selector);
@@ -17,6 +17,18 @@ const homeLookBadge = $("[data-home-look]");
 const awayLookBadge = $("[data-away-look]");
 const form = $("[data-fighter-form]");
 const status = $("[data-status]");
+
+function showRequestError(error, fallback) {
+    status.textContent = error instanceof Error ? error.message : fallback;
+    if (!error?.fixUrl) return;
+    const link = document.createElement("a");
+    link.href = error.fixUrl;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = "Open Pollinations billing";
+    status.append(" ", link);
+}
+
 const fightPanel = $("[data-fight-panel]");
 const boutResult = $("[data-bout-result]");
 const tapeEmpty = $("[data-tape-empty]");
@@ -188,7 +200,7 @@ bribeButton?.addEventListener("click", async () => {
         } catch {}
         status.textContent = "The informant took the bribe. Read the secret flaw above!";
     } catch (err) {
-        status.textContent = err instanceof Error ? err.message : "The informant pocketed your coins and slipped away.";
+        showRequestError(err, "The informant pocketed your coins and slipped away.");
     } finally {
         bribeButton.disabled = false;
         if (labelSpan) labelSpan.textContent = "✦ BRIBE INFORMANT";
@@ -273,11 +285,11 @@ form.addEventListener("submit", async (event) => {
         clearInterval(forgeTimer);
         forgePanel.hidden = true;
         $(".home-art")?.classList.remove("is-inking");
-        if (error instanceof Error && error.message.includes("expired")) {
+        if (error?.status === 401) {
             disconnectPollinations();
             renderAuthState();
         }
-        status.textContent = error instanceof Error ? error.message : "The press lost the thread. Try again.";
+        showRequestError(error, "The press lost the thread. Try again.");
         submitButton.innerHTML = 'Make the intro <span aria-hidden="true">↗</span>';
         submitButton.disabled = false;
         form.setAttribute("aria-busy", "false");

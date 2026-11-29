@@ -1,5 +1,27 @@
 import { TEXT_MODEL, IMAGE_MODEL, BACKUP_IMAGE_MODEL } from "./config.js";
 
+async function readBillingError(response) {
+    const payload = await response.json().catch(() => null);
+    const details = payload?.error;
+    let fixUrl;
+    if (typeof details?.fixUrl === "string") {
+        try {
+            const url = new URL(details.fixUrl);
+            if (url.origin === "https://enter.pollinations.ai" && !url.username && !url.password) {
+                fixUrl = url.href;
+            }
+        } catch {
+            // The billing message is usable without a valid dashboard link.
+        }
+    }
+    let message = typeof details?.message === "string" ? details.message.trim() : "";
+    if (fixUrl) message = message.replace(` (${details.fixUrl})`, "");
+    return Object.assign(
+        new Error(message || "Pollinations couldn’t cover this request. Check your key budget and account balance."),
+        { fixUrl },
+    );
+}
+
 const normaliseText = (value, limit = 180) => {
     if (typeof value !== "string") return "";
     const clean = value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
@@ -80,6 +102,7 @@ export async function forgeFighter(line, token, rumour = null) {
             headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
             body: JSON.stringify({
                 model: TEXT_MODEL,
+                response_format: { type: "json_object" },
                 temperature: 0.8,
                 max_tokens: 550,
                 messages: [
@@ -98,8 +121,8 @@ export async function forgeFighter(line, token, rumour = null) {
     } finally {
         window.clearTimeout(timeout);
     }
-    if (response.status === 401) throw new Error("Your Pollinations session expired. Reconnect before inking another fighter.");
-    if (response.status === 402) throw new Error("Your approved key budget is used up. Check your Pollinations account to continue.");
+    if (response.status === 401) throw Object.assign(new Error("Your Pollinations session expired. Reconnect before inking another fighter."), { status: 401 });
+    if (response.status === 402) throw await readBillingError(response);
     if (!response.ok) throw new Error(`The card press is taking a breather (${response.status}). Try again in a moment.`);
     let data;
     try {
@@ -152,6 +175,7 @@ export async function generateCustomRumour(token) {
             },
             body: JSON.stringify({
                 model: TEXT_MODEL,
+                response_format: { type: "json_object" },
                 temperature: 0.95,
                 seed: randomSeed,
                 max_tokens: 450,
@@ -187,7 +211,7 @@ Return ONLY valid JSON matching this schema:
         window.clearTimeout(timeout);
     }
     if (response.status === 401) throw new Error("Your Pollinations session expired. Reconnect before bribing the informant.");
-    if (response.status === 402) throw new Error("Your approved key budget is used up.");
+    if (response.status === 402) throw await readBillingError(response);
     if (!response.ok) throw new Error(`The informant took a breather (${response.status}). Try again.`);
     let data;
     try {

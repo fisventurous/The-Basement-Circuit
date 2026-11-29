@@ -1,7 +1,7 @@
 // Pollinations API Gateway: https://gen.pollinations.ai
 import { makeFighter, makeChallenger, restoreFighter, simulateFight, validateContenderLine, CORNER_RUMOURS, PETE_TAGLINES, HOME_TAGLINES } from "./engine.js?v=circuit11";
 import { connectPollinations, disconnectPollinations, getAccessToken, takeDraft } from "./auth.js?v=circuit6";
-import { forgeFighter, loadFighterAvatar, generateCustomRumour } from "./pollinations.js?v=circuit11";
+import { forgeFighter, loadFighterAvatar, generateCustomRumour } from "./pollinations.js?v=circuit13";
 import { isSoundEnabled, toggleSound, playBell, playHit, playExploit, playMiss, playWin, playLoss } from "./audio.js?v=circuit6";
 import { unknowns, petes, venues, unknownPortrait, petePortrait, venueScenery } from "./offline-art.js?v=circuit12";
 
@@ -395,6 +395,8 @@ returnCornerButton?.addEventListener("click", () => {
         cornerSketch = null;
         releasePortrait(homeAvatar);
         releasePortrait(awayAvatar);
+        homeAvatar.replaceChildren();
+        awayAvatar.replaceChildren();
         if (location.hash.startsWith("#fight=")) {
             history.replaceState(null, "", location.pathname + location.search);
         }
@@ -494,22 +496,76 @@ function renderContenderPortrait(fighter, generatePortrait) {
     releasePortrait(homeAvatar);
     stageHomeArt.replaceChildren(homeMark);
     stageHomeArt.insertAdjacentHTML("beforeend", unknownPortrait(artwork.unknown));
-    homeAvatar.replaceChildren(cropPortrait(stageHomeArt));
+    homeAvatar.replaceChildren(cropPortrait(stageHomeArt.querySelector("svg")));
+    resetPortraitCheck(false);
     if (generatePortrait) void inkPortrait(fighter, false);
 }
 
-function cropPortrait(stage) {
-    const closeUp = stage.querySelector("svg").cloneNode(true);
+function cropPortrait(portrait) {
+    const closeUp = portrait.cloneNode(true);
     closeUp.setAttribute("viewBox", "35 4 150 150");
     return closeUp;
 }
 
+function resetPortraitCheck(isPete) {
+    const panel = $(isPete ? '[data-portrait-check="away"]' : '[data-portrait-check="home"]');
+    panel.querySelector("[data-portrait-status]").textContent = "";
+    const details = panel.querySelector("details");
+    details.hidden = true;
+    details.open = false;
+    details.querySelector("ul").replaceChildren();
+    panel.querySelector("[data-portrait-retry]").hidden = true;
+    return panel;
+}
+
+const portraitProblems = {
+    moderation: "Pollinations blocked the image under its content policy.",
+    network: "The image request could not reach or finish talking to Pollinations.",
+    timeout: "The image request timed out.",
+    unreadable: "Pollinations returned an image the browser could not read.",
+};
+
+function portraitProblem({ problem, status }) {
+    if (problem) return portraitProblems[problem];
+    if (status === 401) return "The Pollinations session was rejected. Reconnect to try again.";
+    if (status === 402) return "The Pollinations budget or balance could not cover the image.";
+    if (status === 403) return "Pollinations denied access to the image request.";
+    if (status === 429) return "Pollinations rate-limited the image request. Wait a moment before retrying.";
+    if (status >= 500) return "The image service was unavailable.";
+    return `Pollinations rejected the image request (HTTP ${status}).`;
+}
+
+function showPortraitFailure(panel, attempts, keptEarlierPortrait) {
+    const last = attempts.at(-1);
+    const visibleArt = keptEarlierPortrait ? " Showing Pete’s portrait from an earlier bout." : " Showing the house sketch.";
+    panel.querySelector("[data-portrait-status]").textContent = portraitProblem(last) + visibleArt;
+    const details = panel.querySelector("details");
+    details.querySelector("ul").replaceChildren(...attempts.map((attempt) => {
+        const item = document.createElement("li");
+        const status = attempt.status ? `HTTP ${attempt.status}` : "";
+        const result = attempt.problem ? portraitProblem(attempt) : "";
+        const reference = attempt.requestId ? `Request ID ${attempt.requestId}` : "";
+        item.textContent = [attempt.model, status, result, reference].filter(Boolean).join(" · ");
+        return item;
+    }));
+    details.hidden = false;
+    panel.querySelector("[data-portrait-retry]").hidden =
+        last.problem === "moderation" || (!last.problem && ![402, 429].includes(last.status) && last.status < 500);
+}
+
 async function inkPortrait(fighter, isPete) {
+    const panel = resetPortraitCheck(isPete);
+    const note = panel.querySelector("[data-portrait-status]");
+    const avatar = isPete ? awayAvatar : homeAvatar;
+    const keptEarlierPortrait = isPete && Boolean(avatar.querySelector("img"));
     const token = getAccessToken();
-    if (!token) return;
-    const note = isPete ? $("[data-house-portrait-status]") : null;
-    if (note) note.textContent = "Inking Pete’s portrait…";
-    const url = await loadFighterAvatar(fighter, isPete, token, isPete ? ticket.seed : "");
+    if (!token) {
+        note.textContent = "Reconnect Pollinations to generate this portrait.";
+        return;
+    }
+    note.textContent = keptEarlierPortrait ? "Inking Pete’s new outfit. Showing his earlier portrait."
+        : isPete ? "Inking Pete’s portrait…" : "Inking your portrait…";
+    const { url, attempts } = await loadFighterAvatar(fighter, isPete, token, isPete ? ticket.seed : "");
     const image = new Image();
     if (url) {
         image.src = url;
@@ -520,18 +576,22 @@ async function inkPortrait(fighter, isPete) {
         if (url) URL.revokeObjectURL(url);
         return;
     }
-    if (note) note.textContent = ready ? "" : "Portrait unavailable. Showing the house sketch.";
     if (!ready) {
-        if (url) URL.revokeObjectURL(url);
+        if (url) {
+            URL.revokeObjectURL(url);
+            attempts.at(-1).problem = "unreadable";
+        }
+        showPortraitFailure(panel, attempts, keptEarlierPortrait);
         return;
     }
-    const avatar = isPete ? awayAvatar : homeAvatar;
+    note.textContent = "";
     const stage = isPete ? stageAwayArt : stageHomeArt;
     const frame = document.createElement("span");
     frame.className = "fighter-stage-frame";
     frame.title = "Click to inspect portrait";
     frame.append(image.cloneNode());
     const mark = stage.querySelector("[data-home-mark]");
+    releasePortrait(avatar);
     stage.replaceChildren(...(mark ? [mark, frame] : [frame]));
     avatar.replaceChildren(image);
     if (zoomDialog.open && zoomDialog.dataset.corner === (isPete ? "away" : "home")) {
@@ -570,12 +630,17 @@ function renderChallengerCard(rumour) {
             return chip;
         }));
     }
-    stageAwayArt.innerHTML = petePortrait(artwork.pete, challenger.kit);
-    releasePortrait(awayAvatar);
-    cornerSketch = cropPortrait(stageAwayArt);
-    awayAvatar.replaceChildren(cornerSketch);
+    const drawing = document.createElement("template");
+    drawing.innerHTML = petePortrait(artwork.pete, challenger.kit);
+    const portrait = drawing.content.firstElementChild;
+    cornerSketch = cropPortrait(portrait);
+    if (!inkHousePortraits || !awayAvatar.querySelector("img")) {
+        releasePortrait(awayAvatar);
+        stageAwayArt.replaceChildren(portrait);
+        awayAvatar.replaceChildren(cornerSketch);
+    }
     awayAvatar.setAttribute("aria-label", `Inspect ${challenger.title} portrait`);
-    $("[data-house-portrait-status]").textContent = "";
+    resetPortraitCheck(true);
     if (inkHousePortraits) void inkPortrait(challenger, true);
 }
 
@@ -1210,6 +1275,13 @@ function openZoom(isChallenger) {
 
 homeAvatar?.addEventListener("click", () => openZoom(false));
 awayAvatar?.addEventListener("click", () => openZoom(true));
+for (const button of document.querySelectorAll("[data-portrait-retry]")) {
+    const isPete = button.closest("[data-portrait-check]").dataset.portraitCheck === "away";
+    button.addEventListener("click", () => {
+        const fighter = isPete ? displayedChallenger : currentFighter;
+        if (fighter) void inkPortrait(fighter, isPete);
+    });
+}
 stageHomeArt?.addEventListener("click", () => openZoom(false));
 stageAwayArt?.addEventListener("click", () => openZoom(true));
 closeZoomButton?.addEventListener("click", () => zoomDialog?.close());

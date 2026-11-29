@@ -9,15 +9,15 @@
         <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='20' fill='%23e65032'/%3E%3Ctext x='50%25' y='55%25' text-anchor='middle' dominant-baseline='middle' font-family='Georgia,serif' font-weight='900' font-size='22' fill='%23fff4dc'%3EB!%3C/text%3E%3C/svg%3E" />
         <link rel="preconnect" href="https://gen.pollinations.ai" />
         <link rel="dns-prefetch" href="https://gen.pollinations.ai" />
-        <link rel="stylesheet" href="styles.css?v=circuit12" />
-        <link rel="modulepreload" href="src/main.js?v=circuit12" />
+        <link rel="stylesheet" href="styles.css?v=circuit13" />
+        <link rel="modulepreload" href="src/main.js?v=circuit13" />
         <link rel="modulepreload" href="src/engine.js?v=circuit11" />
         <link rel="modulepreload" href="src/auth.js?v=circuit6" />
-        <link rel="modulepreload" href="src/pollinations.js?v=circuit11" />
+        <link rel="modulepreload" href="src/pollinations.js?v=circuit13" />
         <link rel="modulepreload" href="src/config.js?v=circuit6" />
         <link rel="modulepreload" href="src/audio.js?v=circuit6" />
         <link rel="modulepreload" href="src/offline-art.js?v=circuit12" />
-        <script type="module" src="src/main.js?v=circuit12"></script>
+        <script type="module" src="src/main.js?v=circuit13"></script>
     </head>
     <body>
         <header class="masthead">
@@ -137,6 +137,11 @@
                             <div class="dossier-titles">
                                 <span class="eyebrow">YOUR CORNER</span>
                                 <h3 data-fighter-name></h3>
+                                <div class="portrait-check" data-portrait-check="home">
+                                    <small data-portrait-status role="status"></small>
+                                    <details hidden><summary>Image request details</summary><ul></ul></details>
+                                    <button type="button" class="portrait-retry" data-portrait-retry hidden>Retry portrait</button>
+                                </div>
                             </div>
                             <span class="dossier-number">CONTENDER<br /><b>NO. 01</b></span>
                         </div>
@@ -160,7 +165,11 @@
                                 <span class="eyebrow">THE CHALLENGER</span>
                                 <h3 data-challenger-name>Pigeon Pete</h3>
                                 <p class="house-billing" data-house-billing hidden></p>
-                                <small data-house-portrait-status role="status"></small>
+                                <div class="portrait-check" data-portrait-check="away">
+                                    <small data-portrait-status role="status"></small>
+                                    <details hidden><summary>Image request details</summary><ul></ul></details>
+                                    <button type="button" class="portrait-retry" data-portrait-retry hidden>Retry portrait</button>
+                                </div>
                                 <p class="house-memory" data-house-memory></p>
                             </div>
                             <span class="dossier-number">HOUSE<br /><b>CHAMP</b></span>

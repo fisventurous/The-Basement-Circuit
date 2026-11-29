@@ -299,29 +299,38 @@ export function getFighterAvatarUrl(fighter, isChallenger = false, model = IMAGE
     return `https://gen.pollinations.ai/image/${encoded}?model=${encodeURIComponent(model)}&width=512&height=512&seed=${seed}&nologo=true`;
 }
 
-export async function loadFighterAvatar(fighter, isChallenger = false, token = null, seriesSeed = "") {
-    if (!token) return null;
-    const url = getFighterAvatarUrl(fighter, isChallenger, IMAGE_MODEL, seriesSeed);
-    try {
-        const response = await fetch(url, {
-            headers: { Authorization: `Bearer ${token}` },
-        });
-        if (response.ok) {
-            const blob = await response.blob();
-            return URL.createObjectURL(blob);
-        }
-        if (BACKUP_IMAGE_MODEL && BACKUP_IMAGE_MODEL !== IMAGE_MODEL && ![401, 402, 403, 429].includes(response.status)) {
-            const fallbackUrl = getFighterAvatarUrl(fighter, isChallenger, BACKUP_IMAGE_MODEL, seriesSeed);
-            const fallbackResponse = await fetch(fallbackUrl, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
-            if (fallbackResponse.ok) {
-                const blob = await fallbackResponse.blob();
-                return URL.createObjectURL(blob);
+export async function loadFighterAvatar(fighter, isChallenger, token, seriesSeed) {
+    const models = [...new Set([IMAGE_MODEL, BACKUP_IMAGE_MODEL].filter(Boolean))];
+    const attempts = [];
+    for (const model of models) {
+        const url = getFighterAvatarUrl(fighter, isChallenger, model, seriesSeed);
+        const signal = AbortSignal.timeout(60_000);
+        try {
+            const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal });
+            const requestId = response.headers.get("x-request-id");
+            const attempt = { model, status: response.status };
+            if (/^[a-f0-9-]{36}$/i.test(requestId ?? "")) attempt.requestId = requestId;
+            attempts.push(attempt);
+            if (response.ok) {
+                const blob = await response.blob();
+                if (blob.type.startsWith("image/") && blob.size > 0) {
+                    return { url: URL.createObjectURL(blob), attempts };
+                }
+                attempt.problem = "unreadable";
+                break;
             }
+            const payload = await response.json().catch(() => null);
+            const code = typeof payload?.error?.code === "string" ? payload.error.code.toLowerCase() : "";
+            const policyBlocked = response.status === 422 || ["content_blocked", "content_policy_violation"].includes(code);
+            if (policyBlocked) attempt.problem = "moderation";
+            if (policyBlocked || response.status < 500) break;
+        } catch {
+            const problem = signal.aborted ? "timeout" : "network";
+            const last = attempts.at(-1);
+            if (last?.model === model) last.problem = problem;
+            else attempts.push({ model, problem });
+            break;
         }
-        return null;
-    } catch {
-        return null;
     }
+    return { attempts };
 }

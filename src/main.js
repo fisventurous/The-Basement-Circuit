@@ -1,5 +1,5 @@
 // Pollinations API Gateway: https://gen.pollinations.ai
-import { makeFighter, makeChallenger, restoreFighter, simulateFight, validateContenderLine, CORNER_RUMOURS, PETE_TAGLINES, HOME_TAGLINES } from "./engine.js?v=circuit9";
+import { makeFighter, makeChallenger, restoreFighter, simulateFight, validateContenderLine, CORNER_RUMOURS, PETE_TAGLINES, HOME_TAGLINES } from "./engine.js?v=circuit10";
 import { connectPollinations, disconnectPollinations, getAccessToken, takeDraft } from "./auth.js?v=circuit6";
 import { forgeFighter, loadFighterAvatar, generateCustomRumour } from "./pollinations.js?v=circuit9";
 import { isSoundEnabled, toggleSound, playBell, playHit, playExploit, playMiss, playWin, playLoss } from "./audio.js?v=circuit6";
@@ -34,6 +34,7 @@ const boutResult = $("[data-bout-result]");
 const tapeEmpty = $("[data-tape-empty]");
 const tapeLog = $("[data-tape-log]");
 const roundLog = $("[data-round-log]");
+const cornerBreak = $("[data-corner-break]");
 const connectButton = $("[data-action='connect']");
 const soundToggle = $("[data-action='toggle-sound']");
 const soundLabel = $("[data-sound-label]");
@@ -92,6 +93,8 @@ let currentLine = "";
 let currentFighter = null;
 let rematch = 0;
 let lastFightTape = null;
+let ticket = null;
+let displayedChallenger = null;
 
 function pickInitialRumourIndex() {
     let lastRumourId = null;
@@ -282,6 +285,7 @@ form.addEventListener("submit", async (event) => {
             form.setAttribute("aria-busy", "false");
             return;
         }
+        ticket = { seed: crypto.getRandomValues(new Uint32Array(1))[0], wary: false, counterRound: 0 };
         showDossier(currentLine, fighter, Boolean(token));
     } catch (error) {
         clearInterval(forgeTimer);
@@ -298,21 +302,14 @@ form.addEventListener("submit", async (event) => {
     }
 });
 
-document.querySelectorAll("[data-tactic]").forEach((button) => {
-    button.addEventListener("click", () => {
-        tactic = button.dataset.tactic;
-        document.querySelectorAll("[data-tactic]").forEach((option) => {
-            option.setAttribute("aria-pressed", String(option === button));
-        });
-    });
-});
-
 $("[data-action='start-fight']").addEventListener("click", () => playFight());
 returnCornerButton?.addEventListener("click", () => {
     if (boutNumber <= MAX_BOUTS && returnCornerButton.dataset.action === "return-corner") {
         fightPanel.scrollIntoView({ behavior: "smooth", block: "start" });
         randomizeTaglines(true);
         renderChallengerCard(CORNER_RUMOURS[currentRumourIndex]);
+        startFightButton.disabled = false;
+        returnCornerButton.disabled = true;
         if (homeHpVal && currentFighter) homeHpVal.textContent = `${currentFighter.maxHp} HP`;
         if (homeHpBar) homeHpBar.style.width = "100%";
         $("[data-fight-status]").textContent = `Corner sponge down complete. HP restored to full (${currentFighter?.maxHp || 76} HP) for Bout 0${boutNumber}.`;
@@ -341,6 +338,8 @@ returnCornerButton?.addEventListener("click", () => {
         seriesLosses = 0;
         rematch = 0;
         lastFightTape = null;
+        ticket = null;
+        displayedChallenger = null;
         if (location.hash.startsWith("#fight=")) {
             history.replaceState(null, "", location.pathname + location.search);
         }
@@ -437,26 +436,27 @@ function fighterStyle(line, look = "") {
     return match ? [match[0], match[2]] : ["corner", "CORNER"];
 }
 
-async function renderAvatar(container, fighter, isChallenger, generatePortrait) {
-    if (!container) return;
+async function renderContenderPortrait(fighter, generatePortrait) {
     const token = generatePortrait ? getAccessToken() : null;
-    container.innerHTML = isChallenger
-        ? '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 3a6 6 0 0 0-6 6c0 1.2.4 2.3 1 3.2L4 16v3h3l3.5-3.5c.5.3 1 .5 1.5.5h1l6-2v-3l-2-1c.7-.9 1-2 1-3a6 6 0 0 0-6-6zm-1 4a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm-3 8.5l-1.5 1.5H6.5l3-3 1 1z"/></svg>'
-        : '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a5 5 0 0 0-5 5v1.2A5 5 0 0 0 4 13v1a3 3 0 0 0 3 3h1v4a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-4h1a3 3 0 0 0 3-3v-1a5 5 0 0 0-3-4.8V7a5 5 0 0 0-5-5zm-3 7a3 3 0 1 1 6 0v1h-6V9zm7 5a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-1h8v1z"/></svg>';
+    homeAvatar.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a5 5 0 0 0-5 5v1.2A5 5 0 0 0 4 13v1a3 3 0 0 0 3 3h1v4a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-4h1a3 3 0 0 0 3-3v-1a5 5 0 0 0-3-4.8V7a5 5 0 0 0-5-5zm-3 7a3 3 0 1 1 6 0v1h-6V9zm7 5a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-1h8v1z"/></svg>';
 
     if (!token) return;
 
     try {
-        const objectUrl = await loadFighterAvatar(fighter, isChallenger, token);
+        const objectUrl = await loadFighterAvatar(fighter, false, token);
         if (objectUrl) {
+            if (fighter !== currentFighter) {
+                URL.revokeObjectURL(objectUrl);
+                return;
+            }
             const img = document.createElement("img");
             img.src = objectUrl;
-            img.alt = fighter.name || (isChallenger ? "Pigeon Pete" : "Contender");
+            img.alt = fighter.name || "Contender";
             img.loading = "lazy";
             img.decoding = "async";
-            container.replaceChildren(img);
+            homeAvatar.replaceChildren(img);
 
-            const stageArt = isChallenger ? stageAwayArt : stageHomeArt;
+            const stageArt = stageHomeArt;
             if (stageArt) {
                 const mark = stageArt.querySelector("[data-home-mark]");
                 const stageFrame = document.createElement("div");
@@ -464,7 +464,7 @@ async function renderAvatar(container, fighter, isChallenger, generatePortrait) 
                 stageFrame.title = "Click to inspect portrait";
                 const stageImg = document.createElement("img");
                 stageImg.src = objectUrl;
-                stageImg.alt = fighter.name || (isChallenger ? "Pigeon Pete" : "Contender");
+                stageImg.alt = img.alt;
                 stageImg.loading = "lazy";
                 stageImg.decoding = "async";
                 stageFrame.appendChild(stageImg);
@@ -480,9 +480,14 @@ async function renderAvatar(container, fighter, isChallenger, generatePortrait) 
     }
 }
 
-function renderChallengerCard(rumour, generatePortrait = true) {
-    const challenger = makeChallenger(rumour, rematch);
+function renderChallengerCard(rumour) {
+    const challenger = makeChallenger(rumour, rematch, ticket);
+    displayedChallenger = challenger;
     if (challengerName) challengerName.textContent = challenger.name;
+    const billing = $("[data-house-billing]");
+    billing.textContent = challenger.title;
+    billing.hidden = false;
+    awayLookBadge.textContent = challenger.title;
     if (awayHpVal) awayHpVal.textContent = `${challenger.maxHp} HP`;
     if (awayHpBar) awayHpBar.style.width = "100%";
     if (challengerTraits) {
@@ -504,7 +509,13 @@ function renderChallengerCard(rumour, generatePortrait = true) {
             return chip;
         }));
     }
-    renderAvatar(awayAvatar, challenger, true, generatePortrait);
+    stageAwayArt.innerHTML = defaultAwaySvg;
+    const portrait = stageAwayArt.querySelector("svg");
+    if (challenger.kit) portrait.dataset.kit = challenger.kit;
+    const closeUp = portrait.cloneNode(true);
+    closeUp.setAttribute("viewBox", "61 0 150 150");
+    awayAvatar.replaceChildren(closeUp);
+    awayAvatar.setAttribute("aria-label", `Inspect ${challenger.title} portrait`);
 }
 
 function showDossier(line, fighter, fromPollinations = false, rumour = CORNER_RUMOURS[currentRumourIndex]) {
@@ -571,13 +582,13 @@ function showDossier(line, fighter, fromPollinations = false, rumour = CORNER_RU
         chip.textContent = move.name.toLocaleLowerCase("en-GB").replace(/\b\p{L}/gu, (letter) => letter.toLocaleUpperCase("en-GB"));
         return chip;
     }));
-    renderAvatar(homeAvatar, fighter, false, fromPollinations);
-    renderChallengerCard(rumour, fromPollinations);
+    renderContenderPortrait(fighter, fromPollinations);
+    renderChallengerCard(rumour);
     $("[data-fight-status]").textContent = fromPollinations ? "Inked by Pollinations · one text call." : "Local rules preview · no credit used.";
     fightPanel.hidden = false;
     boutResult.hidden = true;
     if (resultStampWrap) resultStampWrap.hidden = true;
-    status.textContent = fromPollinations ? "Your fighter’s on the card. Pick a corner call." : "Practice card ready. Connect Pollinations to let the artist take a turn.";
+    status.textContent = "Your fighter’s on the card. Ring the bell when you’re ready.";
     fightPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
@@ -627,6 +638,30 @@ function wait(ms) {
     return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
+async function callFromCorner(round, read, prepared) {
+    const options = round === 6 ? ["rumour", "hold"] : ["push", "brace", "gamble"];
+    if (round === 4 && prepared) options.push("rumour");
+    for (const button of cornerBreak.querySelectorAll("[data-call]")) {
+        button.hidden = !options.includes(button.dataset.call);
+    }
+    $("#corner-heading").textContent = `Before round ${round}`;
+    $("[data-corner-sketch]").replaceChildren(awayAvatar.querySelector("svg").cloneNode(true));
+    $("[data-corner-read]").textContent = read;
+    cornerBreak.hidden = false;
+    $("#corner-heading").focus();
+    const choice = await new Promise((resolve) => {
+        function choose(event) {
+            const call = event.target.closest("[data-call]")?.dataset.call;
+            if (!options.includes(call)) return;
+            cornerBreak.removeEventListener("click", choose);
+            resolve(call);
+        }
+        cornerBreak.addEventListener("click", choose);
+    });
+    cornerBreak.hidden = true;
+    return choice;
+}
+
 async function playFight(replay = null) {
     if (!currentLine || fightInProgress) return;
     fightInProgress = true;
@@ -637,8 +672,12 @@ async function playFight(replay = null) {
     if (resultStampWrap) resultStampWrap.hidden = true;
     const activeRumour = replay?.rumour ?? CORNER_RUMOURS[currentRumourIndex];
     const fighter = currentFighter ?? makeFighter(currentLine, activeRumour);
-    const tape = replay?.tape ?? recordFight(fighter, activeRumour);
-    const bout = simulateFight(currentLine, tactic, rematch, fighter, activeRumour);
+    if (!replay) {
+        tactic = "hold";
+        ticket.counterRound = 0;
+    }
+    const simulate = () => simulateFight(currentLine, tactic, rematch, fighter, activeRumour, ticket);
+    let bout = simulate();
 
     playBell();
 
@@ -662,6 +701,27 @@ async function playFight(replay = null) {
     boutResult.scrollIntoView({ behavior: "smooth", block: "start" });
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     for (let index = 0; index < bout.log.length; index += 1) {
+        const round = bout.log[index].round;
+        const prepared = fighter.hasExploit || fighter.hasCrisps;
+        if (ticket && round !== bout.log[index - 1]?.round
+            && (round === 4 || (round === 6 && prepared && ticket.counterRound !== 4))) {
+            const read = round === 4 ? bout.challenger.tell : "Last chance. Pete’s watching your hands now. A distraction is easier to spot.";
+            const reminder = prepared && ticket.wary ? " Pete remembers your last distraction and keeps his guard up." : "";
+            const tip = round === 4 && prepared ? " Spring the rumour now or save it for a riskier try in round six." : "";
+            if (!replay) {
+                const call = await callFromCorner(round, read + reminder + tip, prepared);
+                if (round === 4) tactic = call;
+                if (call === "rumour") ticket.counterRound = round;
+                // Choices only affect the coming round. The ticket reproduces the rounds already shown.
+                bout = simulate();
+            }
+            const call = round === 4 ? tactic : ticket.counterRound === 6 ? "rumour" : "hold";
+            const calls = { push: "Trade harder hits.", brace: "Cover up.", gamble: "Take the wild swing.", rumour: "Spring the rumour.", hold: "Keep boxing." };
+            const note = document.createElement("li");
+            note.className = "corner-note";
+            note.textContent = `Corner, round ${round}. ${read} ${calls[call]}`;
+            roundLog.append(note);
+        }
         const event = bout.log[index];
         const entry = makeRoundEntry(event);
         roundLog.append(entry);
@@ -734,6 +794,8 @@ async function playFight(replay = null) {
         ? `${bout.fighter.name} wins by ${bout.verdict.toLowerCase()}`
         : `${bout.challenger.name} wins by ${bout.verdict.toLowerCase()}`;
 
+    const tape = replay?.tape ?? recordFight(fighter, activeRumour);
+    if (!replay && bout.log.some((event) => event.counter)) ticket.wary = true;
     if (replay) {
         startFightButton.textContent = "Tape complete";
         if (matchmakerSub) matchmakerSub.textContent = `RECORDED BOUT ${boutNumber}`;
@@ -744,7 +806,7 @@ async function playFight(replay = null) {
     } else if (boutNumber < MAX_BOUTS) {
         boutNumber += 1;
         rematch = boutNumber - 1;
-        startFightButton.disabled = false;
+        startFightButton.disabled = true;
         startFightButton.innerHTML = `Ring Bout 0${boutNumber} <span aria-hidden="true">↗</span>`;
         if (matchmakerSub) matchmakerSub.textContent = `BOUT 0${boutNumber} / 03 · SEVEN ROUNDS`;
         if (seriesStamp) seriesStamp.textContent = `BOUT 0${boutNumber} / 03`;
@@ -753,7 +815,7 @@ async function playFight(replay = null) {
             returnCornerButton.dataset.action = "return-corner";
             returnCornerButton.disabled = false;
         }
-        $("[data-fight-status]").textContent = `Bout 0${boutNumber - 1} finished (${bout.won ? "Win" : "Loss"}). Return to corner to restore full HP and pick tactics for Bout 0${boutNumber}.`;
+        $("[data-fight-status]").textContent = `Return to your corner for fresh water and Pete’s next billing.`;
     } else {
         startFightButton.disabled = true;
         startFightButton.innerHTML = 'Series Complete <span aria-hidden="true">✓</span>';
@@ -883,7 +945,7 @@ function renderTape(records = readTape()) {
 }
 
 function recordFight(fighter, rumour) {
-    const tape = { v: 2, line: currentLine, tactic, rematch, rumourId: rumour.id, fighter };
+    const tape = { v: 3, line: currentLine, tactic, rematch, rumourId: rumour.id, fighter, ticket };
     if (rumour.id.startsWith("ai-whisper-")) {
         tape.rumour = {
             question: rumour.question,
@@ -911,6 +973,16 @@ function validTapeStat(value) {
     return Number.isInteger(value) && value >= 1 && value <= 8;
 }
 
+function validCornerTicket(tape) {
+    const item = tape.ticket;
+    return Number.isInteger(item?.seed) && item.seed >= 0 && item.seed <= 0xffffffff
+        && typeof item.wary === "boolean" && [0, 4, 6].includes(item.counterRound)
+        && ["hold", "push", "brace", "gamble", "rumour"].includes(tape.tactic)
+        && (item.counterRound === 4) === (tape.tactic === "rumour")
+        && (!item.counterRound || tape.fighter.hasExploit || tape.fighter.hasCrisps)
+        && Number.isInteger(tape.rematch) && tape.rematch >= 0 && tape.rematch < MAX_BOUTS;
+}
+
 function validTapeMoves(moves) {
     return Array.isArray(moves) && moves.length === 3 && moves.every((move) =>
         typeof move?.name === "string" && ["strike", "trick", "feint", "brace"].includes(move.kind)
@@ -928,10 +1000,14 @@ function validTapeFighter(fighter) {
 
 function readTapeRumour(tape) {
     const builtIn = CORNER_RUMOURS.find((rumour) => rumour.id === tape.rumourId);
+    if (tape.v === 1 && builtIn?.id === "horns") {
+        // The first tape format reconstructs the contender using the original singular keywords.
+        return { ...builtIn, pattern: /\b(bell|horn|whistle|gong|siren|cymbal|shout|rattle|trumpet|alarm)\b/i };
+    }
     if (builtIn) return builtIn;
     const rumour = tape.rumour;
     const preset = rumour?.preset;
-    if (tape.v !== 2 || !/^ai-whisper-\d+$/.test(tape.rumourId)
+    if (tape.v < 2 || !/^ai-whisper-\d+$/.test(tape.rumourId)
         || typeof rumour?.question !== "string" || typeof rumour.clue !== "string"
         || typeof rumour.counterText !== "string" || typeof preset?.title !== "string"
         || typeof preset.flaw !== "string" || !validTapeMoves(preset.moves)
@@ -950,8 +1026,9 @@ function openSharedFight() {
         status.textContent = tapeUnavailable;
         return;
     }
-    if (![1, 2].includes(tape?.v) || typeof tape.line !== "string" || !tape.line.trim()
-        || tape.line.length > 80 || (tape.v === 2 && !validTapeFighter(tape.fighter))) {
+    if (![1, 2, 3].includes(tape?.v) || typeof tape.line !== "string" || !tape.line.trim()
+        || tape.line.length > 80 || (tape.v >= 2 && !validTapeFighter(tape.fighter))
+        || (tape.v === 3 && !validCornerTicket(tape))) {
         status.textContent = tapeUnavailable;
         return;
     }
@@ -961,10 +1038,11 @@ function openSharedFight() {
         return;
     }
     currentLine = tape.line.trim().replace(/\s+/g, " ");
-    tactic = ["push", "brace", "gamble"].includes(tape.tactic) ? tape.tactic : "push";
+    ticket = tape.v === 3 ? tape.ticket : null;
+    tactic = ticket ? tape.tactic : ["push", "brace", "gamble"].includes(tape.tactic) ? tape.tactic : "push";
     rematch = Number.isInteger(tape.rematch) && tape.rematch >= 0 && tape.rematch < MAX_BOUTS ? tape.rematch : 0;
     boutNumber = rematch + 1;
-    currentFighter = tape.v === 2 ? tape.fighter : restoreFighter(tape.fighter, currentLine, rumour);
+    currentFighter = tape.v >= 2 ? tape.fighter : restoreFighter(tape.fighter, currentLine, rumour);
     lineInput.value = currentLine;
     count.textContent = String(currentLine.length);
     scoutCount.textContent = "RECORDED CORNER WHISPER";
@@ -972,9 +1050,6 @@ function openSharedFight() {
     scoutAnswer.textContent = rumour.clue;
     scoutAnswer.hidden = false;
     scoutButton.querySelector("span").textContent = "THE WORD IS OUT";
-    document.querySelectorAll("[data-tactic]").forEach((button) => {
-        button.setAttribute("aria-pressed", String(button.dataset.tactic === tactic));
-    });
     showDossier(currentLine, currentFighter, false, rumour);
     if (seriesStamp) seriesStamp.textContent = `SHARED TAPE · BOUT ${boutNumber}`;
     if (matchmakerSub) matchmakerSub.textContent = `REPLAYING BOUT ${boutNumber}`;
@@ -1023,7 +1098,7 @@ function openZoom(isChallenger) {
     if (!zoomDialog) return;
     const stageArt = isChallenger ? stageAwayArt : stageHomeArt;
     const avatarEl = isChallenger ? awayAvatar : homeAvatar;
-    const fighter = isChallenger ? makeChallenger(CORNER_RUMOURS[currentRumourIndex], rematch) : currentFighter;
+    const fighter = isChallenger ? displayedChallenger : currentFighter;
     if (!fighter && !isChallenger) return;
     const img = stageArt?.querySelector("img") || avatarEl?.querySelector("img");
     const svg = avatarEl?.querySelector("svg") || stageArt?.querySelector("svg");
@@ -1038,7 +1113,7 @@ function openZoom(isChallenger) {
         }
     }
     if (zoomTag) zoomTag.textContent = isChallenger ? "HOUSE CHAMPION PORTRAIT" : "CONTENDER PORTRAIT";
-    if (zoomName) zoomName.textContent = fighter?.name || (isChallenger ? "Pigeon Pete" : "The Unknown");
+    if (zoomName) zoomName.textContent = (isChallenger ? fighter?.title : fighter?.name) || (isChallenger ? "Pigeon Pete" : "The Unknown");
     zoomDialog.showModal();
 }
 

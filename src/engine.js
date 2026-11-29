@@ -53,7 +53,7 @@ const CORNER_RUMOURS = [
         question: "The church bells rang at noon and Pete dropped to the cobbles. Why?",
         clue: "Loud clatters, brass horns, and sudden rattles ruin his inner ear.",
         hint: "horns, bells, whistles, sirens, or loud noise",
-        pattern: /\b(bell|horn|whistle|gong|siren|cymbal|shout|rattle|trumpet|alarm)\b/i,
+        pattern: /\b(bell|horn|whistle|gong|siren|cymbal|shout|rattle|trumpet|alarm)s?\b|\bloud noise\b/i,
         strength: "Deafening clamour",
         moves: [{ name: "Klaxon blast", kind: "trick" }, { name: "Rattle feint", kind: "feint" }, { name: "Cover ears", kind: "brace" }],
         counterText: (actor) => `${actor.name} sounds a deafening horn blast. Pete covers his head in panic.`,
@@ -402,7 +402,34 @@ const CORNER_RUMOURS = [
     },
 ];
 
-function makeChallenger(rumour = CORNER_RUMOURS[0], seed = 0) {
+const houseStyles = [
+    {
+        kit: "canal", title: "Canal Lock Pete", power: 7, speed: 3, guard: 5,
+        look: "A lock keeper’s towel hangs off one shoulder. His oxblood gloves are still wet.",
+        strength: "Plants his feet and throws a hook fit to shift a lock gate.",
+        signature: { name: "Lock gate hook", kind: "trick" },
+        jab: "Mooring jab", guardMove: "Towel tuck",
+        tells: ["Both boots scrape the boards. He might be loading that hook.", "One glove comes up to wring his towel. There could be room inside."],
+    },
+    {
+        kit: "roof", title: "Rooftop Pete", power: 5, speed: 7, guard: 3,
+        look: "A green racing visor shades his beak. One trainer still has a chimney tile stuck to it.",
+        strength: "Skips sideways along the ropes, then jabs on the way out.",
+        signature: { name: "Chimney pot jab", kind: "strike" },
+        jab: "Gutter step", guardMove: "Parapet duck",
+        tells: ["His back heel lifts. He likes to jab off that foot.", "His trainer catches the bottom rope. Now might be the time to crowd him."],
+    },
+    {
+        kit: "sunday", title: "Sunday Best Pete", power: 5, speed: 3, guard: 7,
+        look: "A tweed flat cap, a buttoned waistcoat and white wraps pressed for the occasion.",
+        strength: "Lets the first glove past his lapel and sends the bill by return.",
+        signature: { name: "Sunday counter", kind: "trick" },
+        jab: "Buttonhole jab", guardMove: "Lapel guard",
+        tells: ["His cap dips and his back wing draws level. Watch for the counter.", "He smooths his lapel with both wings. That leaves a gap, if you fancy it."],
+    },
+];
+
+function makeChallenger(rumour = CORNER_RUMOURS[0], seed = 0, ticket = null) {
     const activeRumour = rumour || CORNER_RUMOURS[0];
     const defaultPreset = {
         title: "Crumb-Drunk Pete",
@@ -414,6 +441,24 @@ function makeChallenger(rumour = CORNER_RUMOURS[0], seed = 0) {
     const seedNum = hash(`${activeRumour.id}|${seed}`);
     const staminaRoll = (seedNum % 9) + 4;
     const maxHp = 50 + preset.guard * 4 + staminaRoll;
+    if (ticket) {
+        const draw = randomFrom(ticket.seed);
+        const first = Math.floor(draw() * houseStyles.length);
+        const direction = draw() < 0.5 ? 1 : 2;
+        const style = houseStyles[(first + seed * direction) % houseStyles.length];
+        const scout = randomFrom(hash(`${ticket.seed}|${seed}|corner`));
+        const intent = scout() < 0.5 ? 0 : 1;
+        const followsTell = scout() < 0.72;
+        const stats = { power: style.power, speed: style.speed, guard: style.guard };
+        const hp = 50 + stats.guard * 4 + Math.floor(scout() * 9) + 4;
+        return {
+            name: "Pigeon Pete", title: style.title, kit: style.kit, look: style.look,
+            line: style.title, strength: style.strength, weakness: activeRumour.clue, quirk: preset.flaw,
+            stats, maxHp: hp, hp,
+            tell: style.tells[intent], cornerMove: followsTell ? intent * 2 : (1 - intent) * 2,
+            moves: [style.signature, { name: style.jab, kind: "strike" }, { name: style.guardMove, kind: "brace" }],
+        };
+    }
     return {
         name: "Pigeon Pete",
         title: preset.title,
@@ -692,20 +737,28 @@ function attack(actor, target, moveData, random, round, activeRumour) {
             awaySpeed: actor.isHome ? target.stats.speed : actor.stats.speed,
         };
     }
-    const hitChance = clamp(0.69 + (actor.stats.speed - target.stats.speed) * 0.025, 0.5, 0.9);
+    const opening = target.kit === "roof" && target.lastMove === "strike" ? 0.08 : 0;
+    const lateDistraction = actor.ticket?.counterRound === 6 && round === 6;
+    const timing = 0.69 + (actor.stats.speed - target.stats.speed) * 0.025 + opening;
+    const hitChance = lateDistraction ? clamp(timing - 0.14, 0.45, 0.9) : clamp(timing, 0.5, 0.9);
     const hit = random() < hitChance;
     const critical = hit && random() < 0.04 + (actor.specificity || 0) * 0.025;
-    const counter = actor.isHome && (actor.hasExploit || actor.hasCrisps);
+    const prepared = actor.isHome && (actor.hasExploit || actor.hasCrisps);
+    const counter = prepared && (!actor.ticket || actor.ticket.counterRound === round);
     const tactic = actor.isHome && round === 4 && !actor.cornerCalled ? actor.tactic : "";
     const moveScale = kind === "trick" ? 1.25 : kind === "feint" ? 0.75 : 1;
     let tacticScale = 1;
     if (tactic) {
         actor.cornerCalled = true;
-        if (tactic === "push") tacticScale = 1.2;
-        if (tactic === "gamble") tacticScale = random() < 0.35 ? 1.6 : 0.6;
+        if (tactic === "push") tacticScale = actor.ticket ? 1.35 : 1.2;
+        if (tactic === "gamble") tacticScale = actor.ticket
+            ? (random() < 0.45 ? 1.9 : 0.45)
+            : (random() < 0.35 ? 1.6 : 0.6);
     }
     let damage = hit ? Math.round((6 + actor.stats.power + random() * 4) * moveScale * tacticScale * (counter ? 1.25 : 1) * (critical ? 1.5 : 1)) : 0;
-    if (target.guardUp) damage = Math.round(damage * 0.55);
+    if (target.guardUp && !(counter && actor.ticket && !actor.ticket.wary)) damage = Math.round(damage * 0.55);
+    if (counter && actor.ticket?.wary) damage = Math.round(damage * 0.85);
+    if (actor.kit === "sunday" && moveData === actor.moves[0] && target.lastMove === "strike") damage = Math.round(damage * 1.15);
     if (target.isHome && target.tactic === "push" && round === 4) damage = Math.round(damage * 1.2);
     if (target.isHome && target.tactic === "brace" && round === 4) damage = Math.round(damage * 0.7);
     target.hp = Math.max(0, target.hp - damage);
@@ -718,7 +771,8 @@ function attack(actor, target, moveData, random, round, activeRumour) {
         damage,
         critical,
         counter: Boolean(counter && damage > 0),
-        text: narrate(actor, target, move, kind, damage, critical, counter, activeRumour, random),
+        text: counter && actor.ticket && !damage ? "Pete spots the distraction and hops clear. The chance has gone."
+            : narrate(actor, target, move, kind, damage, critical, counter, activeRumour, random),
         round,
         homeHp: actor.isHome ? actor.hp : target.hp,
         awayHp: actor.isHome ? target.hp : actor.hp,
@@ -731,13 +785,15 @@ function attack(actor, target, moveData, random, round, activeRumour) {
 
 const MAX_ROUNDS = 7;
 
-function simulateFight(line, tactic = "push", rematch = 0, fighterProfile = null, rumour = CORNER_RUMOURS[0]) {
+function simulateFight(line, tactic = "push", rematch = 0, fighterProfile = null, rumour = CORNER_RUMOURS[0], ticket = null) {
     const activeRumour = rumour || CORNER_RUMOURS[0];
     const profile = fighterProfile || makeFighter(line, activeRumour);
-    const random = randomFrom(hash(`${line}|pigeon-pete|${rematch}|${activeRumour.id}`));
+    const boutSeed = `${line}|pigeon-pete|${rematch}|${activeRumour.id}`;
+    const random = randomFrom(hash(ticket ? `${boutSeed}|${ticket.seed}` : boutSeed));
     const home = combatant(profile, true);
     home.tactic = tactic;
-    const away = combatant(makeChallenger(activeRumour, rematch), false);
+    home.ticket = ticket;
+    const away = combatant(makeChallenger(activeRumour, rematch, ticket), false);
     const log = [];
 
     for (let round = 1; round <= MAX_ROUNDS && home.hp > 0 && away.hp > 0; round++) {
@@ -751,8 +807,16 @@ function simulateFight(line, tactic = "push", rematch = 0, fighterProfile = null
         const second = first === home ? away : home;
         for (const actor of [first, second]) {
             const target = actor === home ? away : home;
-            const move = actor.moves[Math.floor(random() * actor.moves.length)];
+            let move = actor.moves[Math.floor(random() * actor.moves.length)];
+            if (ticket && round === 4 && actor === away) move = away.moves[away.cornerMove];
+            if (ticket && round === 4 && actor === home && move.kind === "brace" && ["push", "gamble"].includes(tactic)) {
+                move = home.moves.find((option) => option.kind !== "brace") ?? { name: "Corner jab", kind: "strike" };
+            }
+            if (ticket?.counterRound === round && actor === home && (home.hasExploit || home.hasCrisps)) {
+                move = { name: "Corner distraction", kind: "trick" };
+            }
             log.push(attack(actor, target, move, random, round, activeRumour));
+            actor.lastMove = move.kind;
             if (home.hp <= 0 || away.hp <= 0) break;
         }
     }

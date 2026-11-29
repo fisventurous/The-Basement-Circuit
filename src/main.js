@@ -953,9 +953,12 @@ function openZoom(isChallenger) {
     const svg = avatarEl?.querySelector("svg") || stageArt?.querySelector("svg");
     if (zoomMedia) {
         if (img) {
-            zoomMedia.innerHTML = `<img src="${img.src}" alt="${fighter?.name || 'Portrait'}" />`;
+            const portrait = document.createElement("img");
+            portrait.src = img.src;
+            portrait.alt = fighter?.name || "Portrait";
+            zoomMedia.replaceChildren(portrait);
         } else if (svg) {
-            zoomMedia.innerHTML = svg.outerHTML;
+            zoomMedia.replaceChildren(svg.cloneNode(true));
         }
     }
     if (zoomTag) zoomTag.textContent = isChallenger ? "HOUSE CHAMPION PORTRAIT" : "CONTENDER PORTRAIT";

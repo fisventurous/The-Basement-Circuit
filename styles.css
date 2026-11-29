@@ -2223,6 +2223,13 @@ h1 em {
     opacity: .95;
 }
 
+.series-recap {
+    max-width: 65ch;
+    margin: 18px 0 0;
+    color: var(--paper);
+    font: 400 16px/1.55 Georgia, serif;
+}
+
 .result-navigation {
     margin-top: 22px;
     display: flex;

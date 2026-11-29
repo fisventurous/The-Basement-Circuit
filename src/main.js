@@ -71,6 +71,7 @@ const challengerTraits = $("[data-challenger-traits]");
 const challengerMoves = $("[data-challenger-moves]");
 const resultStampWrap = $("[data-result-stamp-wrap]");
 const resultStamp = $("[data-result-stamp]");
+const seriesRecap = $("[data-series-recap]");
 const boutStripLeft = $("[data-bout-strip-left]");
 const boutStripRight = $("[data-bout-strip-right]");
 const stageMark = $("[data-stage-mark]");
@@ -89,8 +90,7 @@ const forgeMessages = [
 let forgeTimer = null;
 const MAX_BOUTS = 3;
 let boutNumber = 1;
-let seriesWins = 0;
-let seriesLosses = 0;
+const seriesResults = [];
 let fightInProgress = false;
 let tactic = "push";
 let currentLine = "";
@@ -297,8 +297,7 @@ form.addEventListener("submit", async (event) => {
     }
     status.classList.remove("is-scout-warning");
     boutNumber = 1;
-    seriesWins = 0;
-    seriesLosses = 0;
+    seriesResults.length = 0;
     rematch = 0;
     roundLog.replaceChildren();
     boutResult.hidden = true;
@@ -384,8 +383,6 @@ returnCornerButton?.addEventListener("click", () => {
         renderAuthState();
         currentFighter = null;
         boutNumber = 1;
-        seriesWins = 0;
-        seriesLosses = 0;
         rematch = 0;
         lastFightTape = null;
         ticket = null;
@@ -809,6 +806,7 @@ async function playFight(replay = null) {
     shareButton.disabled = true;
     shareButton.textContent = "SHARE THIS TAPE ↗";
     if (resultStampWrap) resultStampWrap.hidden = true;
+    seriesRecap.hidden = true;
     const activeRumour = replay?.rumour ?? CORNER_RUMOURS[currentRumourIndex];
     const fighter = currentFighter ?? makeFighter(currentLine, activeRumour);
     if (!replay) {
@@ -918,13 +916,9 @@ async function playFight(replay = null) {
         if (awayHpVal) awayHpVal.textContent = finalEvent.awayHp <= 0 ? `0 / ${finalEvent.awayMaxHp} HP (KO'D)` : `${finalEvent.awayHp} / ${finalEvent.awayMaxHp} HP`;
     }
 
-    if (bout.won) {
-        if (!replay) seriesWins += 1;
-        playWin();
-    } else {
-        if (!replay) seriesLosses += 1;
-        playLoss();
-    }
+    if (!replay) seriesResults.push({ won: bout.won, verdict: bout.verdict });
+    if (bout.won) playWin();
+    else playLoss();
     if (healthStatus) {
         healthStatus.textContent = `${bout.winner.toUpperCase()} WINS · ${bout.verdict} (${bout.rounds} ROUNDS)`;
     }
@@ -964,10 +958,27 @@ async function playFight(replay = null) {
     } else {
         startFightButton.disabled = true;
         startFightButton.innerHTML = 'Series Complete <span aria-hidden="true">✓</span>';
+        const seriesWins = seriesResults.filter(({ won }) => won).length;
+        const seriesLosses = seriesResults.length - seriesWins;
         const seriesWon = seriesWins > seriesLosses;
         const seriesVerdict = seriesWon ? "SERIES WON" : "SERIES LOST";
         const winnerName = seriesWon ? (currentFighter?.name?.toUpperCase() || "YOU") : "PIGEON PETE";
         const score = `${seriesWins}-${seriesLosses}`;
+        const boutPhrases = ["took the opener", "won the second", "took the last"];
+        const finishes = {
+            KNOCKOUT: "by knockout",
+            "SUDDEN-DEATH KNOCKOUT": "by knockout in sudden death",
+            "TIE-BREAKER DECISION": "on a tie-break",
+            "SPLIT DECISION": "by split decision",
+            "UNANIMOUS DECISION": "on points",
+            "UNDERGROUND VERDICT": "on the house’s call",
+        };
+        const [opener, second, last] = seriesResults.map(({ won, verdict }, index) =>
+            `${won ? (index === 0 ? "You" : "you") : "Pete"} ${boutPhrases[index]} ${finishes[verdict]}`);
+        const recap = `${opener}, ${second} and ${last}.`;
+        const belt = seriesWon ? "The Odd Belt is yours." : "Pete keeps the Odd Belt.";
+        seriesRecap.textContent = `${recap} ${belt}`;
+        seriesRecap.hidden = false;
 
         if (boutStripLeft) boutStripLeft.textContent = `SERIES CONCLUDED · 3 BOUTS`;
         if (boutStripRight) {

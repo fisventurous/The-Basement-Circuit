@@ -1,7 +1,7 @@
 // Pollinations API Gateway: https://gen.pollinations.ai
-import { makeFighter, makeChallenger, restoreFighter, simulateFight, validateContenderLine, CORNER_RUMOURS, PETE_TAGLINES, HOME_TAGLINES } from "./engine.js?v=circuit10";
+import { makeFighter, makeChallenger, restoreFighter, simulateFight, validateContenderLine, CORNER_RUMOURS, PETE_TAGLINES, HOME_TAGLINES } from "./engine.js?v=circuit11";
 import { connectPollinations, disconnectPollinations, getAccessToken, takeDraft } from "./auth.js?v=circuit6";
-import { forgeFighter, loadFighterAvatar, generateCustomRumour } from "./pollinations.js?v=circuit9";
+import { forgeFighter, loadFighterAvatar, generateCustomRumour } from "./pollinations.js?v=circuit11";
 import { isSoundEnabled, toggleSound, playBell, playHit, playExploit, playMiss, playWin, playLoss } from "./audio.js?v=circuit6";
 
 const $ = (selector) => document.querySelector(selector);
@@ -95,6 +95,8 @@ let rematch = 0;
 let lastFightTape = null;
 let ticket = null;
 let displayedChallenger = null;
+let inkHousePortraits = false;
+let cornerSketch = null;
 
 function pickInitialRumourIndex() {
     let lastRumourId = null;
@@ -340,6 +342,10 @@ returnCornerButton?.addEventListener("click", () => {
         lastFightTape = null;
         ticket = null;
         displayedChallenger = null;
+        inkHousePortraits = false;
+        cornerSketch = null;
+        releasePortrait(homeAvatar);
+        releasePortrait(awayAvatar);
         if (location.hash.startsWith("#fight=")) {
             history.replaceState(null, "", location.pathname + location.search);
         }
@@ -436,47 +442,50 @@ function fighterStyle(line, look = "") {
     return match ? [match[0], match[2]] : ["corner", "CORNER"];
 }
 
-async function renderContenderPortrait(fighter, generatePortrait) {
-    const token = generatePortrait ? getAccessToken() : null;
+function releasePortrait(avatar) {
+    const image = avatar.querySelector("img");
+    if (image?.src.startsWith("blob:")) URL.revokeObjectURL(image.src);
+}
+
+function renderContenderPortrait(fighter, generatePortrait) {
+    releasePortrait(homeAvatar);
     homeAvatar.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a5 5 0 0 0-5 5v1.2A5 5 0 0 0 4 13v1a3 3 0 0 0 3 3h1v4a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-4h1a3 3 0 0 0 3-3v-1a5 5 0 0 0-3-4.8V7a5 5 0 0 0-5-5zm-3 7a3 3 0 1 1 6 0v1h-6V9zm7 5a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-1h8v1z"/></svg>';
 
+    if (generatePortrait) void inkPortrait(fighter, false);
+}
+
+async function inkPortrait(fighter, isPete) {
+    const token = getAccessToken();
     if (!token) return;
-
-    try {
-        const objectUrl = await loadFighterAvatar(fighter, false, token);
-        if (objectUrl) {
-            if (fighter !== currentFighter) {
-                URL.revokeObjectURL(objectUrl);
-                return;
-            }
-            const img = document.createElement("img");
-            img.src = objectUrl;
-            img.alt = fighter.name || "Contender";
-            img.loading = "lazy";
-            img.decoding = "async";
-            homeAvatar.replaceChildren(img);
-
-            const stageArt = stageHomeArt;
-            if (stageArt) {
-                const mark = stageArt.querySelector("[data-home-mark]");
-                const stageFrame = document.createElement("div");
-                stageFrame.className = "fighter-stage-frame";
-                stageFrame.title = "Click to inspect portrait";
-                const stageImg = document.createElement("img");
-                stageImg.src = objectUrl;
-                stageImg.alt = img.alt;
-                stageImg.loading = "lazy";
-                stageImg.decoding = "async";
-                stageFrame.appendChild(stageImg);
-                if (mark) {
-                    stageArt.replaceChildren(mark, stageFrame);
-                } else {
-                    stageArt.replaceChildren(stageFrame);
-                }
-            }
-        }
-    } catch {
-        // Retain the SVG silhouette
+    const note = isPete ? $("[data-house-portrait-status]") : null;
+    if (note) note.textContent = "Inking Pete’s portrait…";
+    const url = await loadFighterAvatar(fighter, isPete, token, isPete ? ticket.seed : "");
+    const image = new Image();
+    if (url) {
+        image.src = url;
+        image.alt = isPete ? fighter.title : fighter.name || "Contender";
+    }
+    const ready = url && await image.decode().then(() => true, () => false);
+    if (fighter !== (isPete ? displayedChallenger : currentFighter)) {
+        if (url) URL.revokeObjectURL(url);
+        return;
+    }
+    if (note) note.textContent = ready ? "" : "Portrait unavailable. Showing the house sketch.";
+    if (!ready) {
+        if (url) URL.revokeObjectURL(url);
+        return;
+    }
+    const avatar = isPete ? awayAvatar : homeAvatar;
+    const stage = isPete ? stageAwayArt : stageHomeArt;
+    const frame = document.createElement("div");
+    frame.className = "fighter-stage-frame";
+    frame.title = "Click to inspect portrait";
+    frame.append(image.cloneNode());
+    const mark = stage.querySelector("[data-home-mark]");
+    stage.replaceChildren(...(mark ? [mark, frame] : [frame]));
+    avatar.replaceChildren(image);
+    if (zoomDialog.open && zoomDialog.dataset.corner === (isPete ? "away" : "home")) {
+        zoomMedia.replaceChildren(image.cloneNode());
     }
 }
 
@@ -514,11 +523,16 @@ function renderChallengerCard(rumour) {
     if (challenger.kit) portrait.dataset.kit = challenger.kit;
     const closeUp = portrait.cloneNode(true);
     closeUp.setAttribute("viewBox", "61 0 150 150");
+    releasePortrait(awayAvatar);
+    cornerSketch = closeUp;
     awayAvatar.replaceChildren(closeUp);
     awayAvatar.setAttribute("aria-label", `Inspect ${challenger.title} portrait`);
+    $("[data-house-portrait-status]").textContent = "";
+    if (inkHousePortraits) void inkPortrait(challenger, true);
 }
 
 function showDossier(line, fighter, fromPollinations = false, rumour = CORNER_RUMOURS[currentRumourIndex]) {
+    inkHousePortraits = fromPollinations;
     currentFighter = fighter;
     lineInput.readOnly = true;
     form.querySelector("[type='submit']").disabled = true;
@@ -584,7 +598,7 @@ function showDossier(line, fighter, fromPollinations = false, rumour = CORNER_RU
     }));
     renderContenderPortrait(fighter, fromPollinations);
     renderChallengerCard(rumour);
-    $("[data-fight-status]").textContent = fromPollinations ? "Inked by Pollinations · one text call." : "Local rules preview · no credit used.";
+    $("[data-fight-status]").textContent = fromPollinations ? "Card inked by Pollinations." : "Local rules preview · no credit used.";
     fightPanel.hidden = false;
     boutResult.hidden = true;
     if (resultStampWrap) resultStampWrap.hidden = true;
@@ -645,7 +659,7 @@ async function callFromCorner(round, read, prepared) {
         button.hidden = !options.includes(button.dataset.call);
     }
     $("#corner-heading").textContent = `Before round ${round}`;
-    $("[data-corner-sketch]").replaceChildren(awayAvatar.querySelector("svg").cloneNode(true));
+    $("[data-corner-sketch]").replaceChildren(cornerSketch.cloneNode(true));
     $("[data-corner-read]").textContent = read;
     cornerBreak.hidden = false;
     $("#corner-heading").focus();
@@ -1096,6 +1110,7 @@ howDialog?.addEventListener("click", (event) => {
 
 function openZoom(isChallenger) {
     if (!zoomDialog) return;
+    zoomDialog.dataset.corner = isChallenger ? "away" : "home";
     const stageArt = isChallenger ? stageAwayArt : stageHomeArt;
     const avatarEl = isChallenger ? awayAvatar : homeAvatar;
     const fighter = isChallenger ? displayedChallenger : currentFighter;

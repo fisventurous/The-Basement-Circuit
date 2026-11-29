@@ -287,20 +287,19 @@ function hashSeed(str = "") {
     return Math.abs(result >>> 0) % 999999;
 }
 
-export function getFighterAvatarUrl(fighter, isChallenger = false, token = null, model = IMAGE_MODEL) {
-    const seed = hashSeed((fighter.name || "") + (fighter.look || "") + (fighter.line || ""));
+export function getFighterAvatarUrl(fighter, isChallenger = false, model = IMAGE_MODEL, seriesSeed = "") {
+    const seed = hashSeed((fighter.name || "") + (fighter.look || "") + (fighter.line || "") + seriesSeed);
     const subject = isChallenger
-        ? "anthropomorphic pigeon mutant boxer, feathered avian hybrid humanoid, grotesque pigeon bird head with sharp beak and yellow bird eyes, ruffled grey-green feathers, muscular bird-man upper torso, close-up fighting stance, taped wings and clawed knuckles, menacing smug grin, no human face"
+        ? `Pigeon Pete, an anthropomorphic street pigeon boxer with a scarred beak, yellow bird eyes and iridescent neck feathers. Tonight as ${fighter.title}. Show his distinctive kit clearly: ${fighter.look}. Waist-up fighting stance, feathered wings, no human face`
         : (fighter.look || fighter.name || "contender").slice(0, 140);
     const prompt = `Full-bleed graphic illustration portrait of ${subject}, bold ink linework, retro pulp comic style, gritty basement arena lighting, close-up character bust filling frame, edge-to-edge illustration, dark arena background --no text, no border, no frame, no card, no margin, no white border, no photo matte`;
     const encoded = encodeURIComponent(prompt);
-    const authQuery = token ? `&key=${encodeURIComponent(token)}` : "";
-    return `https://gen.pollinations.ai/image/${encoded}?model=${encodeURIComponent(model)}&width=512&height=512&seed=${seed}&nologo=true${authQuery}`;
+    return `https://gen.pollinations.ai/image/${encoded}?model=${encodeURIComponent(model)}&width=512&height=512&seed=${seed}&nologo=true`;
 }
 
-export async function loadFighterAvatar(fighter, isChallenger = false, token = null) {
+export async function loadFighterAvatar(fighter, isChallenger = false, token = null, seriesSeed = "") {
     if (!token) return null;
-    const url = getFighterAvatarUrl(fighter, isChallenger, token, IMAGE_MODEL);
+    const url = getFighterAvatarUrl(fighter, isChallenger, IMAGE_MODEL, seriesSeed);
     try {
         const response = await fetch(url, {
             headers: { Authorization: `Bearer ${token}` },
@@ -309,8 +308,8 @@ export async function loadFighterAvatar(fighter, isChallenger = false, token = n
             const blob = await response.blob();
             return URL.createObjectURL(blob);
         }
-        if (BACKUP_IMAGE_MODEL && BACKUP_IMAGE_MODEL !== IMAGE_MODEL) {
-            const fallbackUrl = getFighterAvatarUrl(fighter, isChallenger, token, BACKUP_IMAGE_MODEL);
+        if (BACKUP_IMAGE_MODEL && BACKUP_IMAGE_MODEL !== IMAGE_MODEL && ![401, 402, 403, 429].includes(response.status)) {
+            const fallbackUrl = getFighterAvatarUrl(fighter, isChallenger, BACKUP_IMAGE_MODEL, seriesSeed);
             const fallbackResponse = await fetch(fallbackUrl, {
                 headers: { Authorization: `Bearer ${token}` },
             });

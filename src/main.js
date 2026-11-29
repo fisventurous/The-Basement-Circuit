@@ -1,7 +1,7 @@
 // Pollinations API Gateway: https://gen.pollinations.ai
 import { makeFighter, makeChallenger, restoreFighter, simulateFight, validateContenderLine, CORNER_RUMOURS, PETE_TAGLINES, HOME_TAGLINES } from "./engine.js?v=circuit6";
 import { connectPollinations, disconnectPollinations, getAccessToken, takeDraft } from "./auth.js?v=circuit6";
-import { forgeFighter, getFighterAvatarUrl, loadFighterAvatar, generateCustomRumour } from "./pollinations.js?v=circuit7";
+import { forgeFighter, loadFighterAvatar, generateCustomRumour } from "./pollinations.js?v=circuit7";
 import { isSoundEnabled, toggleSound, playBell, playHit, playExploit, playMiss, playWin, playLoss } from "./audio.js?v=circuit6";
 
 const $ = (selector) => document.querySelector(selector);
@@ -431,9 +431,9 @@ function fighterStyle(line, look = "") {
     return match ? [match[0], match[2]] : ["corner", "CORNER"];
 }
 
-async function renderAvatar(container, fighter, isChallenger = false) {
+async function renderAvatar(container, fighter, isChallenger, generatePortrait) {
     if (!container) return;
-    const token = getAccessToken();
+    const token = generatePortrait ? getAccessToken() : null;
     container.innerHTML = isChallenger
         ? '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 3a6 6 0 0 0-6 6c0 1.2.4 2.3 1 3.2L4 16v3h3l3.5-3.5c.5.3 1 .5 1.5.5h1l6-2v-3l-2-1c.7-.9 1-2 1-3a6 6 0 0 0-6-6zm-1 4a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm-3 8.5l-1.5 1.5H6.5l3-3 1 1z"/></svg>'
         : '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a5 5 0 0 0-5 5v1.2A5 5 0 0 0 4 13v1a3 3 0 0 0 3 3h1v4a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-4h1a3 3 0 0 0 3-3v-1a5 5 0 0 0-3-4.8V7a5 5 0 0 0-5-5zm-3 7a3 3 0 1 1 6 0v1h-6V9zm7 5a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-1h8v1z"/></svg>';
@@ -474,7 +474,7 @@ async function renderAvatar(container, fighter, isChallenger = false) {
     }
 }
 
-function renderChallengerCard(rumour) {
+function renderChallengerCard(rumour, generatePortrait = true) {
     const challenger = makeChallenger(rumour, rematch);
     if (challengerName) challengerName.textContent = challenger.name;
     if (awayHpVal) awayHpVal.textContent = `${challenger.maxHp} HP`;
@@ -498,7 +498,7 @@ function renderChallengerCard(rumour) {
             return chip;
         }));
     }
-    renderAvatar(awayAvatar, challenger, true);
+    renderAvatar(awayAvatar, challenger, true, generatePortrait);
 }
 
 function showDossier(line, fighter, fromPollinations = false) {
@@ -565,8 +565,8 @@ function showDossier(line, fighter, fromPollinations = false) {
         chip.textContent = move.name.toLocaleLowerCase("en-GB").replace(/\b\p{L}/gu, (letter) => letter.toLocaleUpperCase("en-GB"));
         return chip;
     }));
-    renderAvatar(homeAvatar, fighter, false);
-    renderChallengerCard(CORNER_RUMOURS[currentRumourIndex]);
+    renderAvatar(homeAvatar, fighter, false, fromPollinations);
+    renderChallengerCard(CORNER_RUMOURS[currentRumourIndex], fromPollinations);
     $("[data-fight-status]").textContent = fromPollinations ? "Inked by Pollinations · one text call." : "Local rules preview · no credit used.";
     fightPanel.hidden = false;
     boutResult.hidden = true;

@@ -3,6 +3,7 @@ import { makeFighter, makeChallenger, restoreFighter, simulateFight, validateCon
 import { connectPollinations, disconnectPollinations, getAccessToken, takeDraft } from "./auth.js?v=circuit6";
 import { forgeFighter, loadFighterAvatar, generateCustomRumour } from "./pollinations.js?v=circuit11";
 import { isSoundEnabled, toggleSound, playBell, playHit, playExploit, playMiss, playWin, playLoss } from "./audio.js?v=circuit6";
+import { unknowns, petes, venues, unknownPortrait, petePortrait, venueScenery } from "./offline-art.js?v=circuit12";
 
 const $ = (selector) => document.querySelector(selector);
 const lineInput = $("#fighter-line");
@@ -60,8 +61,10 @@ const awayAvatar = $("[data-away-avatar]");
 const stageHomeArt = $("[data-stage-home-art]");
 const stageAwayArt = $("[data-stage-away-art]");
 const ringRopes = $(".ring-ropes");
-const defaultHomeSvg = stageHomeArt?.querySelector("svg")?.outerHTML ?? "";
-const defaultAwaySvg = stageAwayArt?.querySelector("svg")?.outerHTML ?? "";
+const homeMark = $("[data-home-mark]");
+const homeRingName = $(".corner-home .corner-label b");
+const ringScenery = $("[data-ring-scenery]");
+const stageVenue = $("[data-stage-venue]");
 const challengerName = $("[data-challenger-name]");
 const challengerLine = $("[data-challenger-line]");
 const challengerTraits = $("[data-challenger-traits]");
@@ -98,6 +101,51 @@ let ticket = null;
 let displayedChallenger = null;
 let inkHousePortraits = false;
 let cornerSketch = null;
+
+const artSets = { unknown: unknowns, pete: petes, venue: venues };
+const openingArtwork = pickOpeningArtwork();
+let artwork = openingArtwork;
+
+function pickOpeningArtwork() {
+    const storageKey = "basement-circuit:last-ring-art";
+    let last;
+    try {
+        last = JSON.parse(sessionStorage.getItem(storageKey));
+    } catch {}
+    const chosen = Object.fromEntries(Object.entries(artSets).map(([part, options]) => {
+        const pool = options.filter((option) => option.id !== last?.[part]);
+        return [part, pool[Math.floor(Math.random() * pool.length)]];
+    }));
+    try {
+        sessionStorage.setItem(storageKey, JSON.stringify(artworkIds(chosen)));
+    } catch {}
+    return chosen;
+}
+
+function artworkIds(selection) {
+    return Object.fromEntries(Object.entries(selection).map(([part, item]) => [part, item.id]));
+}
+
+function renderVenue() {
+    const { id, name, accent, wall, floor } = artwork.venue;
+    const stage = ringScenery.parentElement;
+    stage.dataset.venue = id;
+    stage.closest(".bout").setAttribute("aria-label", `Current challenger at ${name}`);
+    stage.style.setProperty("--venue-accent", accent);
+    stage.style.setProperty("--venue-wall", wall);
+    stage.style.setProperty("--venue-floor", floor);
+    ringScenery.innerHTML = venueScenery(artwork.venue);
+    stageVenue.textContent = name;
+}
+
+function renderOpeningArtwork() {
+    renderVenue();
+    homeRingName.textContent = artwork.unknown.name;
+    homeMark.textContent = "";
+    stageHomeArt.replaceChildren(homeMark);
+    stageHomeArt.insertAdjacentHTML("beforeend", unknownPortrait(artwork.unknown));
+    stageAwayArt.innerHTML = petePortrait(artwork.pete);
+}
 
 function pickInitialRumourIndex() {
     let lastRumourId = null;
@@ -277,7 +325,7 @@ form.addEventListener("submit", async (event) => {
         const activeRumour = CORNER_RUMOURS[currentRumourIndex];
         const fighter = token
             ? await forgeFighter(currentLine, token, activeRumour)
-            : makeFighter(currentLine, activeRumour);
+            : { ...makeFighter(currentLine, activeRumour), name: artwork.unknown.name };
         clearInterval(forgeTimer);
         forgePanel.hidden = true;
         $(".home-art")?.classList.remove("is-inking");
@@ -353,12 +401,8 @@ returnCornerButton?.addEventListener("click", () => {
         fightPanel.hidden = true;
         boutResult.hidden = true;
         applyRumour(currentRumourIndex);
-        if (stageHomeArt && defaultHomeSvg) {
-            stageHomeArt.innerHTML = '<span class="fighter-mark" data-home-mark></span>' + defaultHomeSvg;
-        }
-        if (stageAwayArt && defaultAwaySvg) {
-            stageAwayArt.innerHTML = defaultAwaySvg;
-        }
+        artwork = openingArtwork;
+        renderOpeningArtwork();
         if (boutStripLeft) boutStripLeft.textContent = "TONIGHT’S MAIN EVENT";
         if (boutStripRight) {
             boutStripRight.textContent = "RULES: MOSTLY FAIR";
@@ -383,8 +427,6 @@ returnCornerButton?.addEventListener("click", () => {
             healthStatus.textContent = "WAITING ON THE INTRODUCTIONS";
             healthStatus.className = "";
         }
-        const cornerHomeLabel = $(".corner-home .corner-label b");
-        if (cornerHomeLabel) cornerHomeLabel.textContent = "THE UNKNOWN";
         if (seriesStamp) seriesStamp.textContent = `BOUT 01 / 03`;
         if (matchmakerSub) matchmakerSub.textContent = `BOUT 01 / 03 · SEVEN ROUNDS`;
         status.textContent = "A good line can beat a bad matchup.";
@@ -450,9 +492,16 @@ function releasePortrait(avatar) {
 
 function renderContenderPortrait(fighter, generatePortrait) {
     releasePortrait(homeAvatar);
-    homeAvatar.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a5 5 0 0 0-5 5v1.2A5 5 0 0 0 4 13v1a3 3 0 0 0 3 3h1v4a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-4h1a3 3 0 0 0 3-3v-1a5 5 0 0 0-3-4.8V7a5 5 0 0 0-5-5zm-3 7a3 3 0 1 1 6 0v1h-6V9zm7 5a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-1h8v1z"/></svg>';
-
+    stageHomeArt.replaceChildren(homeMark);
+    stageHomeArt.insertAdjacentHTML("beforeend", unknownPortrait(artwork.unknown));
+    homeAvatar.replaceChildren(cropPortrait(stageHomeArt));
     if (generatePortrait) void inkPortrait(fighter, false);
+}
+
+function cropPortrait(stage) {
+    const closeUp = stage.querySelector("svg").cloneNode(true);
+    closeUp.setAttribute("viewBox", "35 4 150 150");
+    return closeUp;
 }
 
 async function inkPortrait(fighter, isPete) {
@@ -478,7 +527,7 @@ async function inkPortrait(fighter, isPete) {
     }
     const avatar = isPete ? awayAvatar : homeAvatar;
     const stage = isPete ? stageAwayArt : stageHomeArt;
-    const frame = document.createElement("div");
+    const frame = document.createElement("span");
     frame.className = "fighter-stage-frame";
     frame.title = "Click to inspect portrait";
     frame.append(image.cloneNode());
@@ -521,14 +570,10 @@ function renderChallengerCard(rumour) {
             return chip;
         }));
     }
-    stageAwayArt.innerHTML = defaultAwaySvg;
-    const portrait = stageAwayArt.querySelector("svg");
-    if (challenger.kit) portrait.dataset.kit = challenger.kit;
-    const closeUp = portrait.cloneNode(true);
-    closeUp.setAttribute("viewBox", "61 0 150 150");
+    stageAwayArt.innerHTML = petePortrait(artwork.pete, challenger.kit);
     releasePortrait(awayAvatar);
-    cornerSketch = closeUp;
-    awayAvatar.replaceChildren(closeUp);
+    cornerSketch = cropPortrait(stageAwayArt);
+    awayAvatar.replaceChildren(cornerSketch);
     awayAvatar.setAttribute("aria-label", `Inspect ${challenger.title} portrait`);
     $("[data-house-portrait-status]").textContent = "";
     if (inkHousePortraits) void inkPortrait(challenger, true);
@@ -570,7 +615,7 @@ function showDossier(line, fighter, fromPollinations = false, rumour = CORNER_RU
     $(".corner-home")?.classList.remove("is-series-winner", "is-series-loser");
     $(".corner-away")?.classList.remove("is-series-winner", "is-series-loser");
     $("[data-fighter-name]").textContent = fighter.name;
-    $(".corner-home .corner-label b").textContent = fighter.name;
+    homeRingName.textContent = fighter.name;
     if (homeHpVal) homeHpVal.textContent = `${fighter.maxHp} HP`;
     if (homeHpBar) homeHpBar.style.width = "100%";
     if (seriesStamp) seriesStamp.textContent = `BOUT 01 / 03`;
@@ -580,7 +625,7 @@ function showDossier(line, fighter, fromPollinations = false, rumour = CORNER_RU
     const [style, mark] = fighterStyle(line, fighter.look);
     $("[data-home-look]").textContent = `${mark} DIVISION · CONTENDER`;
     const homeArt = $(".home-art");
-    $("[data-home-mark]").textContent = mark;
+    homeMark.textContent = mark;
     homeArt.style.setProperty("--fighter-accent", ({ shell: "#bda4d6", wing: "#d4e35f", machine: "#e6a13c", spectre: "#c7b1df", deep: "#9bc9c1", corner: "#e65032" })[style]);
     const traits = $("[data-fighter-traits]");
     traits.replaceChildren(
@@ -987,7 +1032,7 @@ function renderTape(records = readTape()) {
 }
 
 function recordFight(fighter, rumour) {
-    const tape = { v: 4, line: currentLine, tactic, rematch, rumourId: rumour.id, fighter, ticket };
+    const tape = { v: 4, line: currentLine, tactic, rematch, rumourId: rumour.id, fighter, ticket, artwork: artworkIds(artwork) };
     if (rumour.id.startsWith("ai-whisper-")) {
         tape.rumour = {
             question: rumour.question,
@@ -1085,6 +1130,10 @@ function openSharedFight() {
     rematch = Number.isInteger(tape.rematch) && tape.rematch >= 0 && tape.rematch < MAX_BOUTS ? tape.rematch : 0;
     boutNumber = rematch + 1;
     currentFighter = tape.v >= 2 ? tape.fighter : restoreFighter(tape.fighter, currentLine, rumour);
+    artwork = Object.fromEntries(Object.entries(artSets).map(([part, options]) =>
+        [part, options.find((option) => option.id === tape.artwork?.[part]) ?? openingArtwork[part]]
+    ));
+    renderVenue();
     lineInput.value = currentLine;
     count.textContent = String(currentLine.length);
     scoutCount.textContent = "RECORDED CORNER WHISPER";
@@ -1142,9 +1191,8 @@ function openZoom(isChallenger) {
     const stageArt = isChallenger ? stageAwayArt : stageHomeArt;
     const avatarEl = isChallenger ? awayAvatar : homeAvatar;
     const fighter = isChallenger ? displayedChallenger : currentFighter;
-    if (!fighter && !isChallenger) return;
     const img = stageArt?.querySelector("img") || avatarEl?.querySelector("img");
-    const svg = avatarEl?.querySelector("svg") || stageArt?.querySelector("svg");
+    const svg = stageArt?.querySelector("svg") || avatarEl?.querySelector("svg");
     if (zoomMedia) {
         if (img) {
             const portrait = document.createElement("img");
@@ -1156,7 +1204,7 @@ function openZoom(isChallenger) {
         }
     }
     if (zoomTag) zoomTag.textContent = isChallenger ? "HOUSE CHAMPION PORTRAIT" : "CONTENDER PORTRAIT";
-    if (zoomName) zoomName.textContent = (isChallenger ? fighter?.title : fighter?.name) || (isChallenger ? "Pigeon Pete" : "The Unknown");
+    if (zoomName) zoomName.textContent = isChallenger ? fighter?.title || "Pigeon Pete" : fighter?.name || artwork.unknown.name;
     zoomDialog.showModal();
 }
 
@@ -1182,6 +1230,7 @@ $("[data-action='clear-tape']")?.addEventListener("click", () => clearTape());
 
 applyRumour(currentRumourIndex);
 randomizeTaglines(false);
+renderOpeningArtwork();
 renderTape();
 renderAuthState();
 renderSoundState();

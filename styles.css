@@ -263,15 +263,35 @@ h1 em {
 }
 
 .fight-stage {
+    --venue-accent: #b9949c;
+    --venue-wall: #382c40;
+    --venue-floor: #302638;
     position: relative;
     min-height: 370px;
     display: grid;
     grid-template-columns: 1fr 110px 1fr;
     align-items: center;
     padding: 20px clamp(8px, 3vw, 40px) 52px;
-    background-color: #382c40;
-    background-image: radial-gradient(#f4eef21a .8px, transparent .8px), linear-gradient(135deg, #382c40, #241c2a 63%);
-    background-size: 8px 8px, auto;
+    background-color: var(--venue-wall);
+    background-image:
+        radial-gradient(#f4eef21a .7px, transparent .7px),
+        radial-gradient(ellipse at 50% -10%, var(--venue-wall) 10%, #1b1621 87%);
+    background-size: 7px 7px, auto;
+    isolation: isolate;
+    overflow: hidden;
+}
+
+.ring-scenery {
+    position: absolute;
+    inset: 0;
+    color: var(--venue-accent);
+    pointer-events: none;
+}
+
+.ring-scenery svg {
+    display: block;
+    width: 100%;
+    height: 100%;
 }
 
 .corner {
@@ -288,7 +308,7 @@ h1 em {
     position: absolute;
     inset: 51% 0 auto;
     height: 20px;
-    border-block: 2px solid #b9949c66;
+    border-block: 2px solid color-mix(in srgb, var(--venue-accent) 34%, transparent);
     pointer-events: none;
 }
 
@@ -330,12 +350,34 @@ h1 em {
     margin: 0 auto;
     display: grid;
     place-items: center;
+    padding: 0;
+    border: 0;
+    cursor: zoom-in;
 }
 
 .fighter-art svg {
     width: min(100%, 220px);
     height: 100%;
     filter: drop-shadow(4px 4px 0 rgba(0, 0, 0, 0.35));
+}
+
+.corner-away .fighter-art .offline-portrait {
+    transform: scaleX(-1);
+}
+
+.stage-venue {
+    position: absolute;
+    top: -46px;
+    width: max-content;
+    max-width: 10rem;
+    padding: 4px 9px;
+    border: 1px solid currentColor;
+    color: var(--venue-accent);
+    background: #201a25;
+    font: 700 9px/1.25 Arial, sans-serif;
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: .1em;
 }
 
 .fighter-stage-frame,
@@ -385,59 +427,6 @@ h1 em {
     background: radial-gradient(ellipse at center 72%, #bda4d633, transparent 58%);
 }
 
-.home-shadow,
-.pigeon-shadow {
-    fill: #090909;
-    opacity: .8;
-}
-
-.home-body {
-    fill: #d0b996;
-    stroke: #171715;
-    stroke-width: 5;
-    stroke-linejoin: round;
-}
-
-.home-head {
-    fill: #d5bda0;
-    stroke: #171715;
-    stroke-width: 5;
-    stroke-linejoin: round;
-}
-
-.home-mask {
-    fill: #171715;
-}
-
-.home-face {
-    fill: var(--acid);
-}
-
-.home-pupil {
-    fill: #171715;
-}
-
-.home-scarf {
-    fill: var(--fighter-accent);
-    stroke: #171715;
-    stroke-width: 4;
-    stroke-linejoin: round;
-}
-
-.home-glove,
-.home-boot {
-    fill: var(--fighter-accent);
-    stroke: #171715;
-    stroke-width: 5;
-    stroke-linejoin: round;
-}
-
-.home-detail {
-    fill: none;
-    stroke: #8d3c2c;
-    stroke-width: 4;
-    stroke-linecap: round;
-}
 
 .fighter-tagline {
     position: relative;
@@ -621,74 +610,6 @@ h1 em {
     background: radial-gradient(ellipse at center 70%, #9b7baa40, transparent 56%);
 }
 
-.pigeon-wing {
-    fill: #737d70;
-    stroke: #171715;
-    stroke-width: 5;
-    stroke-linejoin: round;
-}
-
-.pigeon-body {
-    fill: #858f7a;
-    stroke: #171715;
-    stroke-width: 5;
-}
-
-.pigeon-neck,
-.pigeon-head {
-    fill: #a4a98c;
-    stroke: #171715;
-    stroke-width: 5;
-    stroke-linejoin: round;
-}
-
-.pigeon-beak,
-.pigeon-feet {
-    fill: #e7a13c;
-    stroke: #171715;
-    stroke-width: 4;
-    stroke-linejoin: round;
-    stroke-linecap: round;
-}
-
-.pigeon-eye {
-    fill: #171715;
-    stroke: var(--acid);
-    stroke-width: 4;
-}
-
-.pigeon-crest {
-    fill: var(--red);
-    stroke: #171715;
-    stroke-width: 4;
-    stroke-linejoin: round;
-}
-
-.pigeon-wing-line {
-    fill: none;
-    stroke: #c8c69f;
-    stroke-width: 4;
-    stroke-linecap: round;
-}
-
-.pigeon-shoe {
-    fill: var(--red);
-    stroke: #171715;
-    stroke-width: 4;
-    stroke-linejoin: round;
-}
-
-.pigeon-shorts {
-    fill: #363e44;
-    stroke: #171715;
-    stroke-width: 4;
-}
-
-.pigeon-stripe {
-    fill: none;
-    stroke: var(--paper);
-    stroke-width: 4;
-}
 
 .health-row {
     position: absolute;
@@ -1569,18 +1490,11 @@ h1 em {
     transition: opacity .3s ease, transform .2s ease;
 }
 
-.dossier-avatar svg {
-    width: 44px;
-    height: 44px;
-    opacity: .85;
+.dossier-avatar .offline-portrait, .zoom-media .offline-portrait {
+    width: 100%;
+    height: 100%;
 }
 
-.kit-canal, .kit-roof, .kit-sunday { display: none; }
-[data-kit="canal"] .kit-canal, [data-kit="roof"] .kit-roof, [data-kit="sunday"] .kit-sunday { display: inline; }
-[data-kit="canal"] .pigeon-body { fill: #526f72; }
-[data-kit="roof"] .pigeon-wing { fill: #506449; }
-[data-kit="sunday"] .pigeon-neck { fill: #8c7580; }
-.dossier-avatar svg[data-kit], .zoom-media svg[data-kit] { width: 100%; height: 100%; opacity: 1; }
 .house-billing { margin: .2em 0 0; color: #5d3c50; font-weight: 700; }
 [data-corner-break] { margin: 1rem 0; }
 [data-corner-break] h3 { margin: 0; }
@@ -1589,9 +1503,7 @@ h1 em {
 .house-memory:not(:empty) { margin: .4rem 0 0; font: italic .9rem/1.35 Georgia, serif; }
 .house-memory:empty, [data-house-portrait-status]:empty { display: none; }
 @media (prefers-reduced-motion: no-preference) {
-    .corner-sketch [data-kit="canal"] .kit-canal path:last-child,
-    .corner-sketch [data-kit="roof"] .pigeon-wing,
-    .corner-sketch [data-kit="sunday"] .kit-sunday path:first-child {
+    .corner-sketch .portrait-tell {
         animation: corner-tell .65s ease-out;
         transform-box: fill-box;
         transform-origin: 25% 85%;
@@ -2418,6 +2330,12 @@ h1 em {
     width: 120px;
     height: 120px;
     opacity: .85;
+}
+
+.zoom-media .offline-portrait {
+    padding: 12px;
+    box-sizing: border-box;
+    background: radial-gradient(ellipse at 50% 50%, #dac9b7, #eae2d5 65%);
 }
 
 .zoom-info {

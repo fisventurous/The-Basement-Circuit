@@ -1,5 +1,5 @@
 // Pollinations API Gateway: https://gen.pollinations.ai
-import { makeFighter, makeChallenger, restoreFighter, simulateFight, validateContenderLine, CORNER_RUMOURS, PETE_TAGLINES, HOME_TAGLINES } from "./engine.js?v=circuit6";
+import { makeFighter, makeChallenger, restoreFighter, simulateFight, validateContenderLine, CORNER_RUMOURS, PETE_TAGLINES, HOME_TAGLINES } from "./engine.js?v=circuit8";
 import { connectPollinations, disconnectPollinations, getAccessToken, takeDraft } from "./auth.js?v=circuit6";
 import { forgeFighter, loadFighterAvatar, generateCustomRumour } from "./pollinations.js?v=circuit7";
 import { isSoundEnabled, toggleSound, playBell, playHit, playExploit, playMiss, playWin, playLoss } from "./audio.js?v=circuit6";
@@ -41,6 +41,7 @@ const authState = $("[data-auth-state]");
 const howDialog = $("[data-how-dialog]");
 const startFightButton = $("[data-action='start-fight']");
 const returnCornerButton = $("[data-action='return-corner']");
+const shareButton = $("[data-action='share']");
 const seriesStamp = $("[data-series-stamp]");
 const matchmakerSub = $("[data-matchmaker-sub]");
 const homeHpVal = $("[data-home-hp-val]");
@@ -90,6 +91,7 @@ let tactic = "push";
 let currentLine = "";
 let currentFighter = null;
 let rematch = 0;
+let lastFightTape = null;
 
 function pickInitialRumourIndex() {
     let lastRumourId = null;
@@ -338,6 +340,10 @@ returnCornerButton?.addEventListener("click", () => {
         seriesWins = 0;
         seriesLosses = 0;
         rematch = 0;
+        lastFightTape = null;
+        if (location.hash.startsWith("#fight=")) {
+            history.replaceState(null, "", location.pathname + location.search);
+        }
         fightPanel.hidden = true;
         boutResult.hidden = true;
         applyRumour(currentRumourIndex);
@@ -380,7 +386,7 @@ returnCornerButton?.addEventListener("click", () => {
         lineInput.focus();
     }
 });
-$("[data-action='share']").addEventListener("click", shareFight);
+shareButton.addEventListener("click", shareFight);
 $("[data-action='how']").addEventListener("click", showHowToPlay);
 connectButton.addEventListener("click", async () => {
     if (getAccessToken()) {
@@ -501,7 +507,7 @@ function renderChallengerCard(rumour, generatePortrait = true) {
     renderAvatar(awayAvatar, challenger, true, generatePortrait);
 }
 
-function showDossier(line, fighter, fromPollinations = false) {
+function showDossier(line, fighter, fromPollinations = false, rumour = CORNER_RUMOURS[currentRumourIndex]) {
     currentFighter = fighter;
     lineInput.readOnly = true;
     form.querySelector("[type='submit']").disabled = true;
@@ -566,7 +572,7 @@ function showDossier(line, fighter, fromPollinations = false) {
         return chip;
     }));
     renderAvatar(homeAvatar, fighter, false, fromPollinations);
-    renderChallengerCard(CORNER_RUMOURS[currentRumourIndex], fromPollinations);
+    renderChallengerCard(rumour, fromPollinations);
     $("[data-fight-status]").textContent = fromPollinations ? "Inked by Pollinations · one text call." : "Local rules preview · no credit used.";
     fightPanel.hidden = false;
     boutResult.hidden = true;
@@ -621,15 +627,18 @@ function wait(ms) {
     return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
-async function playFight() {
+async function playFight(replay = null) {
     if (!currentLine || fightInProgress) return;
     fightInProgress = true;
     startFightButton.disabled = true;
     if (returnCornerButton) returnCornerButton.disabled = true;
-    $("[data-action='share']").disabled = true;
+    shareButton.disabled = true;
+    shareButton.textContent = "SHARE THIS TAPE ↗";
     if (resultStampWrap) resultStampWrap.hidden = true;
-    const activeRumour = CORNER_RUMOURS[currentRumourIndex];
-    const bout = simulateFight(currentLine, tactic, rematch, currentFighter ?? makeFighter(currentLine, activeRumour), activeRumour);
+    const activeRumour = replay?.rumour ?? CORNER_RUMOURS[currentRumourIndex];
+    const fighter = currentFighter ?? makeFighter(currentLine, activeRumour);
+    const tape = replay?.tape ?? recordFight(fighter, activeRumour);
+    const bout = simulateFight(currentLine, tactic, rematch, fighter, activeRumour);
 
     playBell();
 
@@ -705,10 +714,10 @@ async function playFight() {
     }
 
     if (bout.won) {
-        seriesWins += 1;
+        if (!replay) seriesWins += 1;
         playWin();
     } else {
-        seriesLosses += 1;
+        if (!replay) seriesLosses += 1;
         playLoss();
     }
     if (healthStatus) {
@@ -725,7 +734,14 @@ async function playFight() {
         ? `${bout.fighter.name} wins by ${bout.verdict.toLowerCase()}`
         : `${bout.challenger.name} wins by ${bout.verdict.toLowerCase()}`;
 
-    if (boutNumber < MAX_BOUTS) {
+    if (replay) {
+        startFightButton.textContent = "Tape complete";
+        if (matchmakerSub) matchmakerSub.textContent = `RECORDED BOUT ${boutNumber}`;
+        returnCornerButton.textContent = "DRAFT NEW CONTENDER ↑";
+        returnCornerButton.dataset.action = "new-card";
+        returnCornerButton.disabled = false;
+        $("[data-fight-status]").textContent = "Shared tape complete · no credit used.";
+    } else if (boutNumber < MAX_BOUTS) {
         boutNumber += 1;
         rematch = boutNumber - 1;
         startFightButton.disabled = false;
@@ -785,8 +801,10 @@ async function playFight() {
         $("[data-fight-status]").textContent = `3 Bouts Concluded · ${seriesVerdict} (${seriesWins}W - ${seriesLosses}L). Draft a new contender.`;
     }
 
-    $("[data-action='share']").disabled = false;
+    lastFightTape = tape;
+    shareButton.disabled = false;
     fightInProgress = false;
+    if (replay) return;
     saveBout({
         line: currentLine,
         won: bout.won,
@@ -864,47 +882,105 @@ function renderTape(records = readTape()) {
     }));
 }
 
+function recordFight(fighter, rumour) {
+    const tape = { v: 2, line: currentLine, tactic, rematch, rumourId: rumour.id, fighter };
+    if (rumour.id.startsWith("ai-whisper-")) {
+        tape.rumour = {
+            question: rumour.question,
+            clue: rumour.clue,
+            preset: rumour.preset,
+            counterText: rumour.counterText(fighter),
+        };
+    }
+    return JSON.stringify(tape);
+}
+
 async function shareFight() {
+    if (!lastFightTape) return;
     const url = new URL(window.location.href);
-    const activeRumour = CORNER_RUMOURS[currentRumourIndex];
-    const replay = { v: 1, line: currentLine, tactic, rematch, rumourId: activeRumour?.id, fighter: currentFighter };
-    url.hash = new URLSearchParams({ fight: JSON.stringify(replay) }).toString();
+    url.hash = new URLSearchParams({ fight: lastFightTape }).toString();
     try {
         await navigator.clipboard.writeText(url.href);
-        $("[data-action='share']").textContent = "TAPE COPIED ✓";
+        shareButton.textContent = "TAPE COPIED ✓";
     } catch {
         window.prompt("Copy this fight tape link", url.href);
     }
 }
 
+function validTapeStat(value) {
+    return Number.isInteger(value) && value >= 1 && value <= 8;
+}
+
+function validTapeMoves(moves) {
+    return Array.isArray(moves) && moves.length === 3 && moves.every((move) =>
+        typeof move?.name === "string" && ["strike", "trick", "feint", "brace"].includes(move.kind)
+    );
+}
+
+function validTapeFighter(fighter) {
+    return fighter && ["name", "look", "strength", "weakness", "quirk"].every((field) => typeof fighter[field] === "string")
+        && ["power", "speed", "guard"].every((stat) => validTapeStat(fighter.stats?.[stat]))
+        && Number.isInteger(fighter.maxHp) && fighter.maxHp >= 54 && fighter.maxHp <= 92
+        && Number.isInteger(fighter.specificity) && fighter.specificity >= 0 && fighter.specificity <= 3
+        && typeof fighter.hasExploit === "boolean" && typeof fighter.hasCrisps === "boolean"
+        && validTapeMoves(fighter.moves);
+}
+
+function readTapeRumour(tape) {
+    const builtIn = CORNER_RUMOURS.find((rumour) => rumour.id === tape.rumourId);
+    if (builtIn) return builtIn;
+    const rumour = tape.rumour;
+    const preset = rumour?.preset;
+    if (tape.v !== 2 || !/^ai-whisper-\d+$/.test(tape.rumourId)
+        || typeof rumour?.question !== "string" || typeof rumour.clue !== "string"
+        || typeof rumour.counterText !== "string" || typeof preset?.title !== "string"
+        || typeof preset.flaw !== "string" || !validTapeMoves(preset.moves)
+        || !["power", "speed", "guard"].every((stat) => validTapeStat(preset[stat]))) return null;
+    return { ...rumour, id: tape.rumourId, counterText: () => rumour.counterText };
+}
+
 function openSharedFight() {
-    if (window.location.hash.length > 5000) return;
-    const params = new URLSearchParams(window.location.hash.slice(1));
+    const hash = window.location.hash;
+    if (!hash.startsWith("#fight=")) return;
+    const tapeUnavailable = "This tape is missing information needed to replay the bout.";
+    let tape;
     try {
-        const replay = JSON.parse(params.get("fight"));
-        if (replay.v !== 1 || typeof replay.line !== "string" || !replay.line.trim() || replay.line.length > 80) return;
-        currentLine = replay.line.trim().replace(/\s+/g, " ");
-        tactic = ["push", "brace", "gamble"].includes(replay.tactic) ? replay.tactic : "push";
-        rematch = Number.isInteger(replay.rematch) && replay.rematch >= 0 && replay.rematch < 100 ? replay.rematch : 0;
-        const rumourIdx = CORNER_RUMOURS.findIndex((r) => r.id === replay.rumourId);
-        if (rumourIdx >= 0) currentRumourIndex = rumourIdx;
-        const activeRumour = CORNER_RUMOURS[currentRumourIndex];
-        applyRumour(currentRumourIndex);
-        currentFighter = restoreFighter(replay.fighter, currentLine, activeRumour);
-        lineInput.value = currentLine;
-        count.textContent = String(currentLine.length);
-        scoutAnswer.textContent = activeRumour.clue;
-        scoutAnswer.hidden = false;
-        scoutButton.disabled = true;
-        scoutButton.querySelector("span").textContent = "THE WORD IS OUT";
-        document.querySelectorAll("[data-tactic]").forEach((button) => {
-            button.setAttribute("aria-pressed", String(button.dataset.tactic === tactic));
-        });
-        showDossier(currentLine, currentFighter);
-        playFight();
+        if (hash.length <= 32000) tape = JSON.parse(new URLSearchParams(hash.slice(1)).get("fight"));
     } catch {
+        status.textContent = tapeUnavailable;
         return;
     }
+    if (![1, 2].includes(tape?.v) || typeof tape.line !== "string" || !tape.line.trim()
+        || tape.line.length > 80 || (tape.v === 2 && !validTapeFighter(tape.fighter))) {
+        status.textContent = tapeUnavailable;
+        return;
+    }
+    const rumour = readTapeRumour(tape);
+    if (!rumour) {
+        status.textContent = tapeUnavailable;
+        return;
+    }
+    currentLine = tape.line.trim().replace(/\s+/g, " ");
+    tactic = ["push", "brace", "gamble"].includes(tape.tactic) ? tape.tactic : "push";
+    rematch = Number.isInteger(tape.rematch) && tape.rematch >= 0 && tape.rematch < MAX_BOUTS ? tape.rematch : 0;
+    boutNumber = rematch + 1;
+    currentFighter = tape.v === 2 ? tape.fighter : restoreFighter(tape.fighter, currentLine, rumour);
+    lineInput.value = currentLine;
+    count.textContent = String(currentLine.length);
+    scoutCount.textContent = "RECORDED CORNER WHISPER";
+    scoutQuestion.textContent = rumour.question;
+    scoutAnswer.textContent = rumour.clue;
+    scoutAnswer.hidden = false;
+    scoutButton.querySelector("span").textContent = "THE WORD IS OUT";
+    document.querySelectorAll("[data-tactic]").forEach((button) => {
+        button.setAttribute("aria-pressed", String(button.dataset.tactic === tactic));
+    });
+    showDossier(currentLine, currentFighter, false, rumour);
+    if (seriesStamp) seriesStamp.textContent = `SHARED TAPE · BOUT ${boutNumber}`;
+    if (matchmakerSub) matchmakerSub.textContent = `REPLAYING BOUT ${boutNumber}`;
+    $("[data-fight-status]").textContent = "Shared tape · no credit used.";
+    status.textContent = "Watching a shared tape from the corner.";
+    playFight({ rumour, tape: JSON.stringify(tape) });
 }
 
 function renderAuthState() {

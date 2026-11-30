@@ -9,15 +9,15 @@
         <link rel="icon" href="pete-mark.svg" type="image/svg+xml" />
         <link rel="preconnect" href="https://gen.pollinations.ai" />
         <link rel="dns-prefetch" href="https://gen.pollinations.ai" />
-        <link rel="stylesheet" href="styles.css?v=circuit19" />
-        <link rel="modulepreload" href="src/main.js?v=circuit17" />
+        <link rel="stylesheet" href="styles.css?v=circuit20" />
+        <link rel="modulepreload" href="src/main.js?v=circuit18" />
         <link rel="modulepreload" href="src/engine.js?v=circuit12" />
         <link rel="modulepreload" href="src/auth.js?v=circuit6" />
-        <link rel="modulepreload" href="src/pollinations.js?v=circuit16" />
+        <link rel="modulepreload" href="src/pollinations.js?v=circuit17" />
         <link rel="modulepreload" href="src/config.js?v=circuit6" />
         <link rel="modulepreload" href="src/audio.js?v=circuit6" />
         <link rel="modulepreload" href="src/offline-art.js?v=circuit12" />
-        <script type="module" src="src/main.js?v=circuit17"></script>
+        <script type="module" src="src/main.js?v=circuit18"></script>
     </head>
     <body>
         <header class="masthead">
@@ -132,7 +132,14 @@
                     <span class="matchmaker-sub" data-matchmaker-sub>BOUT 01 / 03 · SEVEN ROUNDS</span>
                 </div>
 
-                <div class="dossier-grid">
+                <div class="ring-preparation" data-ring-preparation hidden>
+                    <div role="status">
+                        <strong>Preparing the ring</strong>
+                        <p data-ring-step></p>
+                    </div>
+                    <progress aria-label="Ring preparation"></progress>
+                </div>
+                <div class="dossier-grid" data-dossier-grid>
                     <article class="card-dossier card-home" aria-label="Contender card">
                         <div class="dossier-head">
                             <button class="dossier-avatar" data-home-avatar type="button" aria-label="Zoom contender portrait" title="Click to zoom portrait"></button>

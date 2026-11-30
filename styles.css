@@ -1948,6 +1948,39 @@ main {
     font-weight: 600;
 }
 
+.ring-preparation {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(56px, 16%);
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 14px;
+    padding: 10px 13px;
+    border-inline-start: 4px solid #a17c59;
+    color: var(--paper);
+    background: #2d2232;
+}
+
+.ring-preparation strong {
+    color: var(--acid);
+    font: 700 .86rem/1.3 Consolas, ui-monospace, monospace;
+}
+
+.ring-preparation p {
+    margin: 3px 0 0;
+    font-size: .84rem;
+    line-height: 1.35;
+}
+
+.ring-preparation progress {
+    width: 100%;
+    height: 8px;
+    accent-color: var(--acid);
+}
+
+.dossier-grid[inert] :is(.dossier-health, .dossier-traits, .move-strip) {
+    opacity: .44;
+}
+
 :root:has(.bout-result:not([hidden])) {
     overflow-anchor: none;
 }

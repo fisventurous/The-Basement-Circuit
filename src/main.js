@@ -1,7 +1,7 @@
 // Pollinations API Gateway: https://gen.pollinations.ai
 import { makeFighter, makeChallenger, restoreFighter, simulateFight, validateContenderLine, CORNER_RUMOURS, PETE_TAGLINES, HOME_TAGLINES } from "./engine.js?v=circuit12";
 import { connectPollinations, disconnectPollinations, getAccessToken, takeDraft } from "./auth.js?v=circuit6";
-import { forgeFighter, loadFighterAvatar, generateCustomRumour } from "./pollinations.js?v=circuit16";
+import { forgeFighter, loadFighterAvatar, generateCustomRumour } from "./pollinations.js?v=circuit17";
 import { isSoundEnabled, toggleSound, playBell, playHit, playExploit, playMiss, playWin, playLoss } from "./audio.js?v=circuit6";
 import { unknowns, petes, venues, unknownPortrait, petePortrait, venueScenery } from "./offline-art.js?v=circuit12";
 
@@ -32,6 +32,9 @@ function showRequestError(error, fallback) {
 }
 
 const fightPanel = $("[data-fight-panel]");
+const dossierGrid = $("[data-dossier-grid]");
+const ringPreparation = $("[data-ring-preparation]");
+const ringStep = $("[data-ring-step]");
 const boutResult = $("[data-bout-result]");
 const tapeEmpty = $("[data-tape-empty]");
 const tapeLog = $("[data-tape-log]");
@@ -379,6 +382,7 @@ form.addEventListener("submit", async (event) => {
     rematch = 0;
     ticket = { seed: crypto.getRandomValues(new Uint32Array(1))[0], wary: false, adapts: true, counterRound: 0, offerLate: false };
     showDossier(line, fighter, Boolean(token), activeRumour);
+    await prepareRing(fighter);
 });
 
 startFightButton.addEventListener("click", () => playFight());
@@ -508,13 +512,12 @@ function releasePortrait(avatar) {
     if (image?.src.startsWith("blob:")) URL.revokeObjectURL(image.src);
 }
 
-function renderContenderPortrait(fighter, generatePortrait) {
+function renderContenderPortrait() {
     releasePortrait(homeAvatar);
     stageHomeArt.replaceChildren(homeMark);
     stageHomeArt.insertAdjacentHTML("beforeend", unknownPortrait(artwork.unknown));
     homeAvatar.replaceChildren(cropPortrait(stageHomeArt.querySelector("svg")));
     resetPortraitCheck(false);
-    if (generatePortrait) void inkPortrait(fighter, false);
 }
 
 function cropPortrait(portrait) {
@@ -614,6 +617,7 @@ async function inkPortrait(fighter, isPete) {
     if (zoomDialog.open && zoomDialog.dataset.corner === (isPete ? "away" : "home")) {
         zoomMedia.replaceChildren(image.cloneNode());
     }
+    return true;
 }
 
 function renderChallengerCard(rumour) {
@@ -682,8 +686,7 @@ function showDossier(line, fighter, fromPollinations, rumour) {
     if (homeHpBar) homeHpBar.style.width = "100%";
     if (seriesStamp) seriesStamp.textContent = `BOUT 01 / 03`;
     if (matchmakerSub) matchmakerSub.textContent = `BOUT 01 / 03 · SEVEN ROUNDS`;
-    startFightButton.innerHTML = 'Ring Bout 1 <span aria-hidden="true">↗</span>';
-    startFightButton.disabled = false;
+    startFightButton.disabled = true;
     const [style, mark] = fighterStyle(line, fighter.look);
     $("[data-home-look]").textContent = `${mark} DIVISION · CONTENDER`;
     const homeArt = $(".home-art");
@@ -706,19 +709,48 @@ function showDossier(line, fighter, fromPollinations, rumour) {
         chip.textContent = move.name.toLocaleLowerCase("en-GB").replace(/\b\p{L}/gu, (letter) => letter.toLocaleUpperCase("en-GB"));
         return chip;
     }));
-    renderContenderPortrait(fighter, fromPollinations);
+    renderContenderPortrait();
     const { challenger, portrait } = renderChallengerCard(rumour);
     releasePortrait(awayAvatar);
     stageAwayArt.replaceChildren(portrait);
     awayAvatar.replaceChildren(cornerSketch.cloneNode(true));
     resetPortraitCheck(true);
     petePortraitFighter = fromPollinations ? challenger : null;
-    if (petePortraitFighter) void inkPortrait(petePortraitFighter, true);
     $("[data-fight-status]").textContent = fromPollinations ? "Card inked by Pollinations." : "Local rules preview · no credit used.";
     fightPanel.hidden = false;
     boutResult.hidden = true;
-    status.textContent = "Your fighter’s on the card. Ring the bell when you’re ready.";
     fightPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+async function prepareRing(fighter) {
+    const connected = Boolean(petePortraitFighter);
+    const fightStatus = $("[data-fight-status]");
+    const steps = connected
+        ? ["Inking both fighter portraits…", "The house sketches are holding your places.", "Still waiting on the portrait press…"]
+        : ["Setting out the house sketches…"];
+    let step = 0;
+    ringStep.textContent = steps[step];
+    ringPreparation.hidden = false;
+    dossierGrid.inert = true;
+    startFightButton.textContent = "Preparing the ring…";
+    fightStatus.textContent = "You can ring the bell once both corners are ready.";
+    status.textContent = "Your card is inked. The ring is being prepared.";
+    const timer = connected ? setInterval(() => {
+        step = Math.min(step + 1, steps.length - 1);
+        if (ringStep.textContent !== steps[step]) ringStep.textContent = steps[step];
+    }, 2800) : null;
+    const portraits = connected ? [inkPortrait(fighter, false), inkPortrait(petePortraitFighter, true)] : [];
+    const [, ...results] = await Promise.allSettled([wait(950), ...portraits]);
+    clearInterval(timer);
+    const usedSketch = results.some((result) => result.status !== "fulfilled" || !result.value);
+    ringPreparation.hidden = true;
+    dossierGrid.inert = false;
+    startFightButton.innerHTML = 'Ring Bout 1 <span aria-hidden="true">↗</span>';
+    startFightButton.disabled = false;
+    fightStatus.textContent = usedSketch
+        ? "Ring ready. A house sketch stands in for any portrait that couldn’t load."
+        : connected ? "Ring ready. Both portraits are inked." : "Ring ready. Practice uses the house sketches.";
+    status.textContent = "Your fighter’s on the card. Ring the bell when you’re ready.";
 }
 
 function makeRoundEntry(event) {
@@ -855,7 +887,7 @@ function setLiveCorner(corner, fighter, portrait, name = fighter.name) {
 }
 
 async function playFight(replay = null) {
-    if (!currentFighter || fightInProgress) return;
+    if (!currentFighter || fightInProgress || (!replay && startFightButton.disabled)) return;
     fightInProgress = true;
     startFightButton.disabled = true;
     resultNavigation.hidden = true;

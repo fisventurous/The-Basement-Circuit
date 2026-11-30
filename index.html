@@ -4,12 +4,12 @@
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="theme-color" content="#171715" />
-        <meta name="description" content="Write a fighter. Scout the rival. Call the upset." />
+        <meta name="description" content="Scout Pigeon Pete’s weakness, create a fighter and challenge him for the Odd Belt in a three-bout series." />
         <title>The Basement Circuit</title>
-        <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='20' fill='%23e65032'/%3E%3Ctext x='50%25' y='55%25' text-anchor='middle' dominant-baseline='middle' font-family='Georgia,serif' font-weight='900' font-size='22' fill='%23fff4dc'%3EB!%3C/text%3E%3C/svg%3E" />
+        <link rel="icon" href="pete-mark.svg" type="image/svg+xml" />
         <link rel="preconnect" href="https://gen.pollinations.ai" />
         <link rel="dns-prefetch" href="https://gen.pollinations.ai" />
-        <link rel="stylesheet" href="styles.css?v=circuit18" />
+        <link rel="stylesheet" href="styles.css?v=circuit19" />
         <link rel="modulepreload" href="src/main.js?v=circuit17" />
         <link rel="modulepreload" href="src/engine.js?v=circuit12" />
         <link rel="modulepreload" href="src/auth.js?v=circuit6" />
@@ -22,11 +22,10 @@
     <body>
         <header class="masthead">
             <a class="brand" href="#top" aria-label="The Basement Circuit home">
-                <span class="brand-mark" aria-hidden="true">B!</span>
-                <span>THE BASEMENT CIRCUIT<small>ROAD TO THE ODD BELT</small></span>
+                <img class="brand-mark" src="pete-mark.svg" width="42" height="42" alt="" />
+                <span>The Basement Circuit</span>
             </a>
             <div class="masthead-right">
-                <span class="live-tag"><i></i> BOUT NIGHT · NO. 01</span>
                 <span class="auth-status" data-auth-state>LOCAL CORNER</span>
                 <button class="connect-button" type="button" data-action="connect">CONNECT POLLINATIONS</button>
                 <button class="text-button" type="button" data-action="toggle-sound" title="Toggle sound effects">SOUND <span data-sound-label>ON</span></button>
@@ -37,9 +36,9 @@
         <main id="top">
             <section class="intro" aria-labelledby="page-title">
                 <div class="intro-copy">
-                    <p class="eyebrow">ONE CLUE. ONE LINE. NO EXCUSES.</p>
-                    <h1 id="page-title">Write a fighter.<br /><em>Call the upset.</em></h1>
-                    <p class="lede">The challenger has a weakness. You get one line to make someone who can use it.</p>
+                    <h1 id="page-title">Challenge Pigeon Pete</h1>
+                    <p>Find out what rattles Pete. Use the clue to describe a fighter in one line, then take him on in three bouts.</p>
+                    <a class="scout-entry" href="#scout-corner">Go to the corner scout <span aria-hidden="true">↓</span></a>
                 </div>
                 <div class="series-ticket">
                     <div class="series-ticket-title">
@@ -88,7 +87,7 @@
             </section>
 
             <section class="ringside" aria-label="Prepare your fighter">
-                <aside class="scout-card">
+                <aside class="scout-card" id="scout-corner" tabindex="-1" aria-label="Corner scout">
                     <div class="scout-top">
                         <span class="eyebrow">CORNER WHISPER</span>
                         <div class="scout-meta">

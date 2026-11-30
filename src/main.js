@@ -17,6 +17,7 @@ const bribeButton = $('[data-action="bribe-scout"]');
 const homeLookBadge = $("[data-home-look]");
 const awayLookBadge = $("[data-away-look]");
 const form = $("[data-fighter-form]");
+const submitButton = form.querySelector("[type='submit']");
 const status = $("[data-status]");
 
 function showRequestError(error, fallback) {
@@ -92,9 +93,11 @@ const MAX_BOUTS = 3;
 let boutNumber = 1;
 const seriesResults = [];
 let fightInProgress = false;
+let draftRequest = "";
 let tactic = "push";
 let currentLine = "";
 let currentFighter = null;
+let seriesRumour = null;
 let rematch = 0;
 let lastFightTape = null;
 let ticket = null;
@@ -177,6 +180,16 @@ function applyRumour(index) {
     if (fightPanel && !fightPanel.hidden) {
         renderChallengerCard(rumour);
     }
+    syncDraftControls();
+}
+
+function syncDraftControls() {
+    const locked = Boolean(draftRequest || currentFighter);
+    cycleScoutButton.disabled = locked;
+    bribeButton.disabled = locked;
+    scoutButton.disabled = locked || !scoutAnswer.hidden;
+    submitButton.disabled = locked;
+    lineInput.readOnly = draftRequest === "forge" || Boolean(currentFighter);
 }
 
 function randomizeTaglines(preserveHomeIfDossier = false) {
@@ -205,7 +218,7 @@ lineInput.addEventListener("input", () => {
 });
 
 scoutButton.addEventListener("click", () => {
-    if (currentFighter) return;
+    if (draftRequest || currentFighter) return;
     const rumour = CORNER_RUMOURS[currentRumourIndex];
     scoutAnswer.textContent = rumour.clue;
     scoutAnswer.hidden = false;
@@ -218,7 +231,7 @@ scoutButton.addEventListener("click", () => {
 });
 
 cycleScoutButton?.addEventListener("click", () => {
-    if (currentFighter) return;
+    if (draftRequest || currentFighter) return;
     const available = CORNER_RUMOURS.map((_, i) => i).filter((i) => i !== currentRumourIndex);
     const nextIndex = available.length > 0 ? available[Math.floor(Math.random() * available.length)] : 0;
     applyRumour(nextIndex);
@@ -228,7 +241,7 @@ cycleScoutButton?.addEventListener("click", () => {
 });
 
 bribeButton?.addEventListener("click", async () => {
-    if (currentFighter) return;
+    if (draftRequest || currentFighter) return;
     const token = getAccessToken();
     if (!token) {
         status.classList.remove("is-scout-warning");
@@ -236,7 +249,8 @@ bribeButton?.addEventListener("click", async () => {
         connectButton.focus({ preventScroll: true });
         return;
     }
-    bribeButton.disabled = true;
+    draftRequest = "scout";
+    syncDraftControls();
     const labelSpan = bribeButton.querySelector("span");
     if (labelSpan) labelSpan.textContent = "BRIBING…";
     else bribeButton.textContent = "BRIBING…";
@@ -257,7 +271,8 @@ bribeButton?.addEventListener("click", async () => {
     } catch (err) {
         showRequestError(err, "The informant pocketed your coins and slipped away.");
     } finally {
-        bribeButton.disabled = false;
+        draftRequest = "";
+        syncDraftControls();
         if (labelSpan) labelSpan.textContent = "✦ BRIBE INFORMANT";
         else bribeButton.textContent = "✦ BRIBE INFORMANT";
     }
@@ -265,7 +280,8 @@ bribeButton?.addEventListener("click", async () => {
 
 form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    currentLine = lineInput.value.trim().replace(/\s+/g, " ");
+    if (draftRequest || currentFighter) return;
+    const line = lineInput.value.trim().replace(/\s+/g, " ");
     if (!scoutAnswer.textContent) {
         status.classList.add("is-scout-warning");
         status.innerHTML = `
@@ -287,7 +303,7 @@ form.addEventListener("submit", async (event) => {
         return;
     }
     status.classList.remove("is-scout-warning");
-    const validation = validateContenderLine(currentLine);
+    const validation = validateContenderLine(line);
     if (!validation.ok) {
         status.classList.add("is-scout-warning");
         status.textContent = validation.reason;
@@ -295,16 +311,10 @@ form.addEventListener("submit", async (event) => {
         lineInput.focus({ preventScroll: true });
         return;
     }
-    status.classList.remove("is-scout-warning");
-    boutNumber = 1;
-    seriesResults.length = 0;
-    rematch = 0;
-    roundLog.replaceChildren();
-    boutResult.hidden = true;
-    if (resultStampWrap) resultStampWrap.hidden = true;
+    const activeRumour = CORNER_RUMOURS[currentRumourIndex];
     const token = getAccessToken();
-    const submitButton = form.querySelector("[type='submit']");
-    submitButton.disabled = true;
+    draftRequest = "forge";
+    syncDraftControls();
     submitButton.innerHTML = 'INKING CARD <span aria-hidden="true">✦</span>';
     form.setAttribute("aria-busy", "true");
     $(".home-art")?.classList.add("is-inking");
@@ -319,46 +329,46 @@ form.addEventListener("submit", async (event) => {
     forgePanel.hidden = false;
     forgePanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
     status.textContent = token ? "The artist’s got your line. Give them a moment." : "The house artist’s sketching a practice card.";
+    let fighter;
     try {
-        const activeRumour = CORNER_RUMOURS[currentRumourIndex];
-        const fighter = token
-            ? await forgeFighter(currentLine, token, activeRumour)
-            : { ...makeFighter(currentLine, activeRumour), name: artwork.unknown.name };
-        clearInterval(forgeTimer);
-        forgePanel.hidden = true;
-        $(".home-art")?.classList.remove("is-inking");
+        fighter = token
+            ? await forgeFighter(line, token, activeRumour)
+            : { ...makeFighter(line, activeRumour), name: artwork.unknown.name };
         if (fighter.dq) {
             status.textContent = fighter.reason || "The referee’s called a foul. Try a different contender.";
-            submitButton.innerHTML = 'Make the intro <span aria-hidden="true">↗</span>';
-            submitButton.disabled = false;
-            form.setAttribute("aria-busy", "false");
             return;
         }
-        ticket = { seed: crypto.getRandomValues(new Uint32Array(1))[0], wary: false, adapts: true, counterRound: 0 };
-        showDossier(currentLine, fighter, Boolean(token));
     } catch (error) {
+        if (error?.status === 401) disconnectPollinations();
+        showRequestError(error, "The press lost the thread. Try again.");
+        return;
+    } finally {
         clearInterval(forgeTimer);
         forgePanel.hidden = true;
         $(".home-art")?.classList.remove("is-inking");
-        if (error?.status === 401) {
-            disconnectPollinations();
-            renderAuthState();
-        }
-        showRequestError(error, "The press lost the thread. Try again.");
-        submitButton.innerHTML = 'Make the intro <span aria-hidden="true">↗</span>';
-        submitButton.disabled = false;
+        draftRequest = "";
         form.setAttribute("aria-busy", "false");
+        syncDraftControls();
+        renderAuthState();
     }
+    currentLine = line;
+    seriesRumour = activeRumour;
+    boutNumber = 1;
+    seriesResults.length = 0;
+    rematch = 0;
+    ticket = { seed: crypto.getRandomValues(new Uint32Array(1))[0], wary: false, adapts: true, counterRound: 0 };
+    showDossier(line, fighter, Boolean(token), activeRumour);
 });
 
-$("[data-action='start-fight']").addEventListener("click", () => playFight());
+startFightButton.addEventListener("click", () => playFight());
 returnCornerButton?.addEventListener("click", () => {
     if (boutNumber <= MAX_BOUTS && returnCornerButton.dataset.action === "return-corner") {
         fightPanel.scrollIntoView({ behavior: "smooth", block: "start" });
         randomizeTaglines(true);
-        renderChallengerCard(CORNER_RUMOURS[currentRumourIndex]);
+        renderChallengerCard(seriesRumour);
         startFightButton.disabled = false;
         returnCornerButton.disabled = true;
+        startFightButton.focus({ preventScroll: true });
         if (homeHpVal && currentFighter) homeHpVal.textContent = `${currentFighter.maxHp} HP`;
         if (homeHpBar) homeHpBar.style.width = "100%";
         $("[data-fight-status]").textContent = `Corner sponge down complete. HP restored to full (${currentFighter?.maxHp || 76} HP) for Bout 0${boutNumber}.`;
@@ -366,22 +376,12 @@ returnCornerButton?.addEventListener("click", () => {
         lineInput.readOnly = false;
         lineInput.value = "";
         count.textContent = "0";
-        const submitButton = form.querySelector("[type='submit']");
-        if (submitButton) {
-            submitButton.disabled = false;
-            submitButton.innerHTML = 'Make the intro <span aria-hidden="true">↗</span>';
-        }
-        if (cycleScoutButton) {
-            cycleScoutButton.disabled = false;
-            cycleScoutButton.removeAttribute("title");
-        }
-        if (bribeButton) {
-            bribeButton.disabled = false;
-            bribeButton.removeAttribute("title");
-        }
+        cycleScoutButton.removeAttribute("title");
+        bribeButton.removeAttribute("title");
         form.setAttribute("aria-busy", "false");
         renderAuthState();
         currentFighter = null;
+        seriesRumour = null;
         boutNumber = 1;
         rematch = 0;
         lastFightTape = null;
@@ -629,23 +629,12 @@ function renderChallengerCard(rumour) {
     return { challenger, portrait };
 }
 
-function showDossier(line, fighter, fromPollinations = false, rumour = CORNER_RUMOURS[currentRumourIndex]) {
+function showDossier(line, fighter, fromPollinations, rumour) {
     currentFighter = fighter;
-    lineInput.readOnly = true;
-    form.querySelector("[type='submit']").disabled = true;
-    form.querySelector("[type='submit']").textContent = "LINE SEALED";
-    form.setAttribute("aria-busy", "false");
-    if (cycleScoutButton) {
-        cycleScoutButton.disabled = true;
-        cycleScoutButton.title = "Rumour locked for the active bout series";
-    }
-    if (bribeButton) {
-        bribeButton.disabled = true;
-        bribeButton.title = "Matchup sealed. Bribe available when drafting a new card";
-    }
-    if (scoutButton) {
-        scoutButton.disabled = true;
-    }
+    syncDraftControls();
+    submitButton.textContent = "LINE SEALED";
+    cycleScoutButton.title = "Rumour locked for the active bout series";
+    bribeButton.title = "Matchup sealed. Bribe available when drafting a new card";
     if (boutStripLeft) boutStripLeft.textContent = "TONIGHT’S MAIN EVENT";
     if (boutStripRight) {
         boutStripRight.textContent = "RULES: MOSTLY FAIR";
@@ -807,7 +796,7 @@ async function playFight(replay = null) {
     shareButton.textContent = "SHARE THIS TAPE ↗";
     if (resultStampWrap) resultStampWrap.hidden = true;
     seriesRecap.hidden = true;
-    const activeRumour = replay?.rumour ?? CORNER_RUMOURS[currentRumourIndex];
+    const activeRumour = replay?.rumour ?? seriesRumour;
     const fighter = currentFighter ?? makeFighter(currentLine, activeRumour);
     if (!replay) {
         tactic = "hold";
@@ -1223,7 +1212,6 @@ function renderAuthState() {
     authState.textContent = connected ? "POLLINATIONS CONNECTED" : "LOCAL CORNER";
     connectButton.textContent = connected ? "DISCONNECT" : "CONNECT POLLINATIONS";
     connectButton.setAttribute("aria-label", connected ? "Disconnect Pollinations on this device" : "Connect your Pollinations account");
-    const submitButton = form.querySelector("[type='submit']");
     if (!lineInput.readOnly) submitButton.textContent = connected ? "Ink with Pollinations" : "Make practice card";
 }
 

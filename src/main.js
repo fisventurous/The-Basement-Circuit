@@ -796,8 +796,7 @@ async function callFromCorner(round, read, distractionAvailable, rumour) {
     $("[data-corner-read]").textContent = read;
     reserveDistraction.hidden = round !== 4 || !distractionAvailable;
     reserveInput.checked = false;
-    cornerBreak.hidden = false;
-    cornerHeading.focus({ preventScroll: true });
+    setCornerBreak(true);
     const choice = await new Promise((resolve) => {
         function choose(event) {
             const call = event.target.closest("[data-call]")?.dataset.call;
@@ -807,13 +806,33 @@ async function callFromCorner(round, read, distractionAvailable, rumour) {
         }
         cornerBreak.addEventListener("click", choose);
     });
-    cornerBreak.hidden = true;
-    resultTitle.focus({ preventScroll: true });
+    setCornerBreak(false);
     return choice;
 }
 
+function setCornerBreak(open) {
+    const following = followsCommentary();
+    boutResult.toggleAttribute("data-corner-open", open);
+    cornerBreak.hidden = !open;
+    (open ? cornerHeading : resultTitle).focus({ preventScroll: true });
+    if (following) roundFeed.scrollTop = roundLog.offsetHeight - roundFeed.clientHeight;
+}
+
+function followsCommentary(height = roundFeed.clientHeight) {
+    return roundLog.offsetHeight - height - roundFeed.scrollTop <= 4;
+}
+
+let commentaryHeight = 0;
+new ResizeObserver(() => {
+    const height = roundFeed.clientHeight;
+    if (height > 0 && height < commentaryHeight && followsCommentary(commentaryHeight)) {
+        roundFeed.scrollTop = roundLog.offsetHeight - height;
+    }
+    commentaryHeight = height;
+}).observe(roundFeed);
+
 function appendRoundEntry(entry) {
-    const following = roundFeed.scrollHeight - roundFeed.clientHeight - roundFeed.scrollTop <= 4;
+    const following = followsCommentary();
     roundLog.append(entry);
     if (following) roundFeed.scrollTop = roundFeed.scrollHeight;
 }

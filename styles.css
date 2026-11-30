@@ -1958,7 +1958,7 @@ main {
     --arena-note: #e3d5e6;
     display: flex;
     flex-direction: column;
-    min-block-size: min(72svh, 26rem);
+    min-block-size: min(74svh, 27rem);
     margin: 28px 0 0;
     padding: clamp(12px, 3vw, 26px);
     color: var(--paper);
@@ -1996,7 +1996,7 @@ main {
 
 .round-feed {
     flex-grow: 1;
-    block-size: clamp(6.5rem, 24svh, 14rem);
+    block-size: clamp(7.5rem, 28svh, 16rem);
     margin-top: 12px;
     overflow: auto;
     overflow-anchor: none;
@@ -2111,6 +2111,7 @@ main {
     margin: 0;
     padding: 0;
     list-style: none;
+    overflow: clip;
 }
 
 .round-log li {
@@ -3024,7 +3025,7 @@ main {
     }
 
     .round-feed {
-        block-size: clamp(4rem, 15svh, 7rem);
+        block-size: clamp(4.5rem, 17svh, 8rem);
         margin-top: 8px;
     }
 
@@ -3057,7 +3058,7 @@ main {
 }
 
 @media (max-width: 380px) and (max-height: 620px) {
-    .bout-result:has(.tactic-picker:not([hidden])) .round-feed { block-size: 3rem; }
+    .bout-result[data-corner-open] .round-feed { block-size: 3rem; }
     .result-head { padding-bottom: 7px; }
     .live-corners { padding-top: 4px; }
     .tactic-options button { padding-block: 4px; }

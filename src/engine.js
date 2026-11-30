@@ -455,7 +455,9 @@ function makeChallenger(rumour = CORNER_RUMOURS[0], seed = 0, ticket = null) {
             name: "Pigeon Pete", title: style.title, kit: style.kit, look: style.look,
             line: style.title, strength: style.strength, weakness: activeRumour.clue, quirk: preset.flaw,
             stats, maxHp: hp, hp,
-            tell: style.tells[intent], cornerMove: followsTell ? intent * 2 : (1 - intent) * 2,
+            tell: style.tells[intent],
+            tellCall: intent === 0 ? "brace" : "push",
+            cornerMove: followsTell ? intent * 2 : (1 - intent) * 2,
             moves: [style.signature, { name: style.jab, kind: "strike" }, { name: style.guardMove, kind: "brace" }],
         };
     }

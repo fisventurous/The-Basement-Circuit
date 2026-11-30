@@ -1,5 +1,5 @@
 // Pollinations API Gateway: https://gen.pollinations.ai
-import { makeFighter, makeChallenger, restoreFighter, simulateFight, validateContenderLine, CORNER_RUMOURS, PETE_TAGLINES, HOME_TAGLINES } from "./engine.js?v=circuit11";
+import { makeFighter, makeChallenger, restoreFighter, simulateFight, validateContenderLine, CORNER_RUMOURS, PETE_TAGLINES, HOME_TAGLINES } from "./engine.js?v=circuit12";
 import { connectPollinations, disconnectPollinations, getAccessToken, takeDraft } from "./auth.js?v=circuit6";
 import { forgeFighter, loadFighterAvatar, generateCustomRumour } from "./pollinations.js?v=circuit16";
 import { isSoundEnabled, toggleSound, playBell, playHit, playExploit, playMiss, playWin, playLoss } from "./audio.js?v=circuit6";
@@ -36,7 +36,14 @@ const boutResult = $("[data-bout-result]");
 const tapeEmpty = $("[data-tape-empty]");
 const tapeLog = $("[data-tape-log]");
 const roundLog = $("[data-round-log]");
+const roundFeed = $("[data-round-feed]");
 const cornerBreak = $("[data-corner-break]");
+const cornerHeading = $("#corner-heading");
+const reserveDistraction = $("[data-reserve-distraction]");
+const reserveInput = reserveDistraction.querySelector("input");
+const resultNavigation = $("[data-result-navigation]");
+const resultTitle = $("[data-result-title]");
+const fightPhase = $("[data-fight-phase]");
 const connectButton = $("[data-action='connect']");
 const soundToggle = $("[data-action='toggle-sound']");
 const soundLabel = $("[data-sound-label]");
@@ -61,7 +68,6 @@ const homeAvatar = $("[data-home-avatar]");
 const awayAvatar = $("[data-away-avatar]");
 const stageHomeArt = $("[data-stage-home-art]");
 const stageAwayArt = $("[data-stage-away-art]");
-const ringRopes = $(".ring-ropes");
 const homeMark = $("[data-home-mark]");
 const homeRingName = $(".corner-home .corner-label b");
 const ringScenery = $("[data-ring-scenery]");
@@ -70,9 +76,22 @@ const challengerName = $("[data-challenger-name]");
 const challengerLine = $("[data-challenger-line]");
 const challengerTraits = $("[data-challenger-traits]");
 const challengerMoves = $("[data-challenger-moves]");
-const resultStampWrap = $("[data-result-stamp-wrap]");
-const resultStamp = $("[data-result-stamp]");
 const seriesRecap = $("[data-series-recap]");
+const liveCorners = Object.fromEntries(
+    [...document.querySelectorAll("[data-live-corner]")].map((panel) => [
+        panel.dataset.liveCorner,
+        {
+            portrait: panel.querySelector("[data-live-portrait]"),
+            name: panel.querySelector("[data-live-name]"),
+            hp: panel.querySelector("[data-live-hp]"),
+            meter: panel.querySelector("meter"),
+            power: panel.querySelector("[data-live-power]"),
+            guard: panel.querySelector("[data-live-guard]"),
+            speed: panel.querySelector("[data-live-speed]"),
+            fatigue: panel.querySelector("[data-live-fatigue]"),
+        },
+    ])
+);
 const boutStripLeft = $("[data-bout-strip-left]");
 const boutStripRight = $("[data-bout-strip-right]");
 const stageMark = $("[data-stage-mark]");
@@ -98,6 +117,7 @@ let tactic = "push";
 let currentLine = "";
 let currentFighter = null;
 let seriesRumour = null;
+let distractionSpent = false;
 let rematch = 0;
 let lastFightTape = null;
 let ticket = null;
@@ -353,10 +373,11 @@ form.addEventListener("submit", async (event) => {
     }
     currentLine = line;
     seriesRumour = activeRumour;
+    distractionSpent = false;
     boutNumber = 1;
     seriesResults.length = 0;
     rematch = 0;
-    ticket = { seed: crypto.getRandomValues(new Uint32Array(1))[0], wary: false, adapts: true, counterRound: 0 };
+    ticket = { seed: crypto.getRandomValues(new Uint32Array(1))[0], wary: false, adapts: true, counterRound: 0, offerLate: false };
     showDossier(line, fighter, Boolean(token), activeRumour);
 });
 
@@ -587,6 +608,9 @@ async function inkPortrait(fighter, isPete) {
     releasePortrait(avatar);
     stage.replaceChildren(...(mark ? [mark, frame] : [frame]));
     avatar.replaceChildren(image);
+    if (!boutResult.hidden) {
+        liveCorners[isPete ? "away" : "home"].portrait.replaceChildren(image.cloneNode());
+    }
     if (zoomDialog.open && zoomDialog.dataset.corner === (isPete ? "away" : "home")) {
         zoomMedia.replaceChildren(image.cloneNode());
     }
@@ -693,7 +717,6 @@ function showDossier(line, fighter, fromPollinations, rumour) {
     $("[data-fight-status]").textContent = fromPollinations ? "Card inked by Pollinations." : "Local rules preview · no credit used.";
     fightPanel.hidden = false;
     boutResult.hidden = true;
-    if (resultStampWrap) resultStampWrap.hidden = true;
     status.textContent = "Your fighter’s on the card. Ring the bell when you’re ready.";
     fightPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
@@ -761,46 +784,73 @@ function rematchRead(id, adapts) {
     return detail + " He’s watching your hands. Push in round four to catch him looking.";
 }
 
-async function callFromCorner(round, read, prepared, rumour) {
+async function callFromCorner(round, read, distractionAvailable, rumour) {
     const options = round === 6 ? ["rumour", "hold"] : ["push", "brace", "gamble"];
-    if (round === 4 && prepared) options.push("rumour");
+    if (round === 4 && distractionAvailable) options.push("rumour");
     for (const button of cornerBreak.querySelectorAll("[data-call]")) {
         button.hidden = !options.includes(button.dataset.call);
     }
-    $("#corner-heading").textContent = `Before round ${round}`;
+    cornerHeading.textContent = `Your corner · Before round ${round}`;
     const prop = cornerBreak.querySelector("[data-call='rumour'] b");
     prop.textContent = rumour.action || cornerProps[rumour.id]?.[0] || rumour.moves?.[0]?.name || "Spring the rumour";
-    $("[data-corner-sketch]").replaceChildren(cornerSketch.cloneNode(true));
     $("[data-corner-read]").textContent = read;
+    reserveDistraction.hidden = round !== 4 || !distractionAvailable;
+    reserveInput.checked = false;
     cornerBreak.hidden = false;
-    $("#corner-heading").focus();
+    cornerHeading.focus({ preventScroll: true });
     const choice = await new Promise((resolve) => {
         function choose(event) {
             const call = event.target.closest("[data-call]")?.dataset.call;
             if (!options.includes(call)) return;
             cornerBreak.removeEventListener("click", choose);
-            resolve(call);
+            resolve({ call, offerLate: !reserveDistraction.hidden && reserveInput.checked && call !== "rumour" });
         }
         cornerBreak.addEventListener("click", choose);
     });
     cornerBreak.hidden = true;
+    resultTitle.focus({ preventScroll: true });
     return choice;
 }
 
+function appendRoundEntry(entry) {
+    const following = roundFeed.scrollHeight - roundFeed.clientHeight - roundFeed.scrollTop <= 4;
+    roundLog.append(entry);
+    if (following) roundFeed.scrollTop = roundFeed.scrollHeight;
+}
+
+function updateLiveCorner(corner, hp, speed, baseSpeed) {
+    corner.meter.value = hp;
+    corner.hp.textContent = `${hp} / ${corner.meter.max}`;
+    corner.speed.textContent = speed;
+    const fatigue = baseSpeed - speed;
+    corner.fatigue.textContent = hp === 0 ? "Knocked out" : fatigue > 0 ? `Fatigue · speed −${fatigue}` : "Fresh";
+}
+
+function setLiveCorner(corner, fighter, portrait, name = fighter.name) {
+    corner.name.textContent = name;
+    corner.portrait.replaceChildren(portrait.cloneNode(true));
+    corner.meter.max = fighter.maxHp;
+    corner.power.textContent = fighter.stats.power;
+    corner.guard.textContent = fighter.stats.guard;
+    updateLiveCorner(corner, fighter.maxHp, fighter.baseSpeed, fighter.baseSpeed);
+}
+
 async function playFight(replay = null) {
-    if (!currentLine || fightInProgress) return;
+    if (!currentFighter || fightInProgress) return;
     fightInProgress = true;
     startFightButton.disabled = true;
-    if (returnCornerButton) returnCornerButton.disabled = true;
+    resultNavigation.hidden = true;
     shareButton.disabled = true;
     shareButton.textContent = "SHARE THIS TAPE ↗";
-    if (resultStampWrap) resultStampWrap.hidden = true;
     seriesRecap.hidden = true;
     const activeRumour = replay?.rumour ?? seriesRumour;
-    const fighter = currentFighter ?? makeFighter(currentLine, activeRumour);
+    const fighter = currentFighter;
+    const prepared = fighter.hasExploit || fighter.hasCrisps;
+    const distractionAvailable = prepared && !distractionSpent;
     if (!replay) {
         tactic = "hold";
         ticket.counterRound = 0;
+        ticket.offerLate = false;
     }
     const simulate = () => simulateFight(currentLine, tactic, rematch, fighter, activeRumour, ticket);
     let bout = simulate();
@@ -818,40 +868,61 @@ async function playFight(replay = null) {
     if (healthStatus) healthStatus.textContent = `BOUT ${boutNumber} OF 3 · UNDERWAY`;
 
     roundLog.replaceChildren();
-    $("[data-result-title]").textContent = "The bell goes";
+    roundFeed.scrollTop = 0;
+    $("[data-bout-label]").textContent = replay ? `Shared tape · Bout ${boutNumber}` : `The Odd Belt · Bout ${boutNumber} of ${MAX_BOUTS}`;
+    resultTitle.textContent = "Ringside";
+    fightPhase.textContent = "The bell goes";
+    setLiveCorner(liveCorners.home, bout.fighter, homeAvatar.firstElementChild);
+    setLiveCorner(liveCorners.away, bout.challenger, awayAvatar.querySelector("img") ?? cornerSketch, bout.challenger.title);
     if (homeHpVal && bout.fighter) homeHpVal.textContent = `${bout.fighter.maxHp} / ${bout.fighter.maxHp} HP`;
     if (homeHpBar) homeHpBar.style.width = "100%";
     if (awayHpVal && bout.challenger) awayHpVal.textContent = `${bout.challenger.maxHp} / ${bout.challenger.maxHp} HP`;
     if (awayHpBar) awayHpBar.style.width = "100%";
     boutResult.hidden = false;
-    boutResult.scrollIntoView({ behavior: "smooth", block: "start" });
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    boutResult.scrollIntoView({ behavior: reducedMotion ? "instant" : "smooth", block: "start" });
+    resultTitle.focus({ preventScroll: true });
     for (let index = 0; index < bout.log.length; index += 1) {
         const round = bout.log[index].round;
-        const prepared = fighter.hasExploit || fighter.hasCrisps;
-        if (ticket && round !== bout.log[index - 1]?.round
-            && (round === 4 || (round === 6 && prepared && ticket.counterRound !== 4))) {
-            const read = round === 4 ? bout.challenger.tell : "Last chance. Pete’s watching your hands now. A distraction is easier to spot.";
-            const reminder = prepared && ticket.wary && round === 4 ? " " + rematchRead(activeRumour.id, ticket.adapts) : "";
-            const tip = round === 4 && prepared ? " Spring the rumour now or save it for a riskier try in round six." : "";
+        const newRound = round !== bout.log[index - 1]?.round;
+        const lateCall = round === 6 && ticket
+            && (ticket.offerLate || (replay?.legacyCornerPrompt && prepared && ticket.counterRound !== 4));
+        if (ticket && newRound && (round === 4 || lateCall)) {
+            const midBout = round === 4;
+            const read = midBout ? bout.challenger.tell : "Pete’s watching your hands. The distraction is riskier this late.";
             if (!replay) {
-                const call = await callFromCorner(round, read + reminder + tip, prepared, activeRumour);
-                if (round === 4) tactic = call;
-                if (call === "rumour") ticket.counterRound = round;
+                let advice = read;
+                if (midBout) {
+                    advice += bout.challenger.tellCall === "brace"
+                        ? " Block to soften the hit."
+                        : " Push to press the opening.";
+                    if (prepared && distractionSpent) advice += " You’ve spent your distraction for this series.";
+                }
+                fightPhase.textContent = "Corner break";
+                const { call, offerLate } = await callFromCorner(round, advice, distractionAvailable, activeRumour);
+                if (midBout) {
+                    tactic = call;
+                    ticket.offerLate = offerLate;
+                }
+                if (call === "rumour") {
+                    ticket.counterRound = round;
+                    distractionSpent = true;
+                }
                 // Choices only affect the coming round. The ticket reproduces the rounds already shown.
                 bout = simulate();
             }
-            const call = round === 4 ? tactic : ticket.counterRound === 6 ? "rumour" : "hold";
-            const calls = { push: "Trade harder hits.", brace: "Cover up.", gamble: "Take the wild swing.", rumour: "Spring the rumour.", hold: "Keep boxing." };
+            const call = midBout ? tactic : ticket.counterRound === 6 ? "rumour" : "hold";
+            const calls = { push: "Push.", brace: "Block.", gamble: "Gamble.", rumour: "Spring the rumour.", hold: "Keep boxing." };
             const note = document.createElement("li");
             note.className = "corner-note";
-            note.textContent = `Corner, round ${round}. ${read} ${calls[call]}`;
-            roundLog.append(note);
+            note.textContent = `Before round ${round} · ${read} ${calls[call]}`;
+            appendRoundEntry(note);
         }
+        if (newRound) fightPhase.textContent = round === 8 ? "Sudden death" : `Round ${round} of 7`;
         const event = bout.log[index];
-        const entry = makeRoundEntry(event);
-        roundLog.append(entry);
-        entry.scrollIntoView({ behavior: "smooth", block: "end" });
+        appendRoundEntry(makeRoundEntry(event));
+        updateLiveCorner(liveCorners.home, event.homeHp, event.homeSpeed, bout.fighter.baseSpeed);
+        updateLiveCorner(liveCorners.away, event.awayHp, event.awaySpeed, bout.challenger.baseSpeed);
 
         const homePipsActive = Math.ceil((event.homeHp / event.homeMaxHp) * homePips.length);
         const awayPipsActive = Math.ceil((event.awayHp / event.awayMaxHp) * awayPips.length);
@@ -868,19 +939,13 @@ async function playFight(replay = null) {
             healthStatus.textContent = `BOUT ${boutNumber} · ${roundLabel} · ${event.homeHp}HP vs ${event.awayHp}HP`;
         }
 
-        if (event.damage > 0) {
-            if (!reducedMotion && (event.critical || event.counter || event.damage >= 15)) {
-                ringRopes.animate([
-                    { transform: "translateY(0)" }, { transform: "translateY(4px)" },
-                    { transform: "translateY(-2px)" }, { transform: "translateY(0)" },
-                ], { duration: 260, easing: "ease-out" });
-            }
-            const defender = event.isHome ? cornerAway : cornerHome;
-            if (defender) {
-                defender.classList.remove("is-hit");
-                void defender.offsetWidth;
-                defender.classList.add("is-hit");
-            }
+        if (event.damage > 0 && !reducedMotion) {
+            const defender = liveCorners[event.isHome ? "away" : "home"].portrait;
+            defender.animate([
+                { transform: "translateX(0)" },
+                { transform: `translateX(${event.isHome ? 4 : -4}px)`, offset: .35 },
+                { transform: "translateX(0)" },
+            ], { duration: 180 });
         }
 
         if (event.damage === 0) {
@@ -895,32 +960,21 @@ async function playFight(replay = null) {
         await wait(reducedMotion ? 40 : next?.round !== event.round ? 580 : 380);
     }
 
-    const verdictEntry = makeVerdictEntry(bout);
-    roundLog.append(verdictEntry);
-    verdictEntry.scrollIntoView({ behavior: "smooth", block: "end" });
-
     const finalEvent = bout.log.at(-1);
     if (finalEvent) {
         if (homeHpVal) homeHpVal.textContent = finalEvent.homeHp <= 0 ? `0 / ${finalEvent.homeMaxHp} HP (KO'D)` : `${finalEvent.homeHp} / ${finalEvent.homeMaxHp} HP`;
         if (awayHpVal) awayHpVal.textContent = finalEvent.awayHp <= 0 ? `0 / ${finalEvent.awayMaxHp} HP (KO'D)` : `${finalEvent.awayHp} / ${finalEvent.awayMaxHp} HP`;
     }
 
-    if (!replay) seriesResults.push({ won: bout.won, verdict: bout.verdict });
+    if (!replay) seriesResults.push(bout);
     if (bout.won) playWin();
     else playLoss();
     if (healthStatus) {
         healthStatus.textContent = `${bout.winner.toUpperCase()} WINS · ${bout.verdict} (${bout.rounds} ROUNDS)`;
     }
 
-    if (resultStampWrap && resultStamp) {
-        resultStampWrap.hidden = false;
-        resultStamp.className = `result-stamp ${bout.won ? "is-win" : "is-loss"}`;
-        resultStamp.textContent = bout.won ? `${bout.fighter.name.toUpperCase()} WINS` : `${bout.challenger.name.toUpperCase()} WINS`;
-    }
-
-    $("[data-result-title]").textContent = bout.won
-        ? `${bout.fighter.name} wins by ${bout.verdict.toLowerCase()}`
-        : `${bout.challenger.name} wins by ${bout.verdict.toLowerCase()}`;
+    resultTitle.textContent = `${bout.winner} wins`;
+    fightPhase.textContent = `${bout.verdict.toLowerCase()} · ${bout.rounds} rounds`;
 
     const tape = replay?.tape ?? recordFight(fighter, activeRumour);
     if (!replay && bout.log.some((event) => event.counter)) ticket.wary = true;
@@ -953,21 +1007,7 @@ async function playFight(replay = null) {
         const seriesVerdict = seriesWon ? "SERIES WON" : "SERIES LOST";
         const winnerName = seriesWon ? (currentFighter?.name?.toUpperCase() || "YOU") : "PIGEON PETE";
         const score = `${seriesWins}-${seriesLosses}`;
-        const boutPhrases = ["took the opener", "won the second", "took the last"];
-        const finishes = {
-            KNOCKOUT: "by knockout",
-            "SUDDEN-DEATH KNOCKOUT": "by knockout in sudden death",
-            "TIE-BREAKER DECISION": "on a tie-break",
-            "SPLIT DECISION": "by split decision",
-            "UNANIMOUS DECISION": "on points",
-            "UNDERGROUND VERDICT": "on the house’s call",
-        };
-        const [opener, second, last] = seriesResults.map(({ won, verdict }, index) =>
-            `${won ? (index === 0 ? "You" : "you") : "Pete"} ${boutPhrases[index]} ${finishes[verdict]}`);
-        const recap = `${opener}, ${second} and ${last}.`;
-        const belt = seriesWon ? "The Odd Belt is yours." : "Pete keeps the Odd Belt.";
-        seriesRecap.textContent = `${recap} ${belt}`;
-        seriesRecap.hidden = false;
+        renderSeriesRecap(seriesWon, score);
 
         if (boutStripLeft) boutStripLeft.textContent = `SERIES CONCLUDED · 3 BOUTS`;
         if (boutStripRight) {
@@ -1010,6 +1050,7 @@ async function playFight(replay = null) {
 
     lastFightTape = tape;
     shareButton.disabled = false;
+    resultNavigation.hidden = false;
     fightInProgress = false;
     if (replay) return;
     saveBout({
@@ -1021,26 +1062,37 @@ async function playFight(replay = null) {
     });
 }
 
-function makeVerdictEntry(bout) {
-    const item = document.createElement("li");
-    item.className = `round-verdict ${bout.won ? "verdict-win" : "verdict-loss"}`;
-
-    const banner = document.createElement("div");
-    banner.className = "verdict-banner";
-
-    const badge = document.createElement("span");
-    badge.className = "verdict-badge";
-    badge.textContent = bout.won ? "OFFICIAL WINNER" : "HOUSE VICTORY";
-
-    const heading = document.createElement("h3");
-    heading.textContent = bout.won ? `${bout.fighter.name} WINS!` : `${bout.challenger.name} WINS!`;
-
-    const detail = document.createElement("p");
-    detail.textContent = `${bout.verdict} · ${bout.rounds} ROUNDS CONTESTED`;
-
-    banner.append(badge, heading, detail);
-    item.append(banner);
-    return item;
+function renderSeriesRecap(won, score) {
+    const finishes = {
+        KNOCKOUT: "by knockout",
+        "SUDDEN-DEATH KNOCKOUT": "by knockout in sudden death",
+        "TIE-BREAKER DECISION": "on a tie-break",
+        "SPLIT DECISION": "by split decision",
+        "UNANIMOUS DECISION": "on points",
+        "UNDERGROUND VERDICT": "on the house’s call",
+    };
+    $("[data-series-verdict]").textContent = won ? "Odd Belt claimed" : "Pete keeps the Odd Belt";
+    $("[data-series-score]").textContent = score;
+    $("[data-series-bouts]").replaceChildren(...seriesResults.map((bout, index) => {
+        const item = document.createElement("li");
+        const style = document.createElement("span");
+        const result = document.createElement("b");
+        style.textContent = `Bout ${index + 1} · ${bout.challenger.title}`;
+        result.textContent = `${bout.won ? "Won" : "Lost"} ${finishes[bout.verdict]}`;
+        item.append(style, result);
+        return item;
+    }));
+    const clincherIndex = seriesResults[0].won === seriesResults[1].won ? 1 : 2;
+    const clincher = seriesResults[clincherIndex];
+    const finishingHit = clincher.verdict.endsWith("KNOCKOUT") ? clincher.log.at(-1) : null;
+    const highlight = finishingHit ?? clincher.log.reduce((best, event) =>
+        event.isHome === clincher.won && event.damage > (best?.damage ?? 0) ? event : best, null);
+    const finish = `${clincher.winner} clinched the series ${finishes[clincher.verdict]} in bout ${clincherIndex + 1}.`;
+    const moment = highlight
+        ? ` ${highlight.round === 8 ? "Sudden death" : `Round ${highlight.round}`} · ${highlight.text.replace(/^\[SUDDEN DEATH\] /, "")}`
+        : "";
+    $("[data-series-highlight]").textContent = finish + moment;
+    seriesRecap.hidden = false;
 }
 
 function clearTape() {
@@ -1090,7 +1142,7 @@ function renderTape(records = readTape()) {
 }
 
 function recordFight(fighter, rumour) {
-    const tape = { v: 4, line: currentLine, tactic, rematch, rumourId: rumour.id, fighter, ticket, artwork: artworkIds(artwork) };
+    const tape = { v: 5, line: currentLine, tactic, rematch, rumourId: rumour.id, fighter, ticket, artwork: artworkIds(artwork) };
     if (rumour.id.startsWith("ai-whisper-")) {
         tape.rumour = {
             question: rumour.question,
@@ -1120,11 +1172,17 @@ function validTapeStat(value) {
 
 function validCornerTicket(tape) {
     const item = tape.ticket;
+    const prepared = tape.fighter.hasExploit || tape.fighter.hasCrisps;
     return Number.isInteger(item?.seed) && item.seed >= 0 && item.seed <= 0xffffffff
         && typeof item.wary === "boolean" && [0, 4, 6].includes(item.counterRound)
         && ["hold", "push", "brace", "gamble", "rumour"].includes(tape.tactic)
         && (item.counterRound === 4) === (tape.tactic === "rumour")
-        && (!item.counterRound || tape.fighter.hasExploit || tape.fighter.hasCrisps)
+        && (!item.counterRound || prepared)
+        && (tape.v < 5 || (
+            typeof item.offerLate === "boolean"
+            && (!item.offerLate || (prepared && item.counterRound !== 4))
+            && (item.counterRound !== 6 || item.offerLate)
+        ))
         && Number.isInteger(tape.rematch) && tape.rematch >= 0 && tape.rematch < MAX_BOUTS;
 }
 
@@ -1171,7 +1229,7 @@ function openSharedFight() {
         status.textContent = tapeUnavailable;
         return;
     }
-    if (![1, 2, 3, 4].includes(tape?.v) || typeof tape.line !== "string" || !tape.line.trim()
+    if (![1, 2, 3, 4, 5].includes(tape?.v) || typeof tape.line !== "string" || !tape.line.trim()
         || tape.line.length > 80 || (tape.v >= 2 && !validTapeFighter(tape.fighter))
         || (tape.v >= 3 && !validCornerTicket(tape))) {
         status.textContent = tapeUnavailable;
@@ -1183,7 +1241,7 @@ function openSharedFight() {
         return;
     }
     currentLine = tape.line.trim().replace(/\s+/g, " ");
-    ticket = tape.v >= 3 ? { ...tape.ticket, adapts: tape.v >= 4 } : null;
+    ticket = tape.v >= 3 ? { ...tape.ticket, adapts: tape.v >= 4, offerLate: tape.v >= 5 && tape.ticket.offerLate } : null;
     tactic = ticket ? tape.tactic : ["push", "brace", "gamble"].includes(tape.tactic) ? tape.tactic : "push";
     rematch = Number.isInteger(tape.rematch) && tape.rematch >= 0 && tape.rematch < MAX_BOUTS ? tape.rematch : 0;
     boutNumber = rematch + 1;
@@ -1204,7 +1262,7 @@ function openSharedFight() {
     if (matchmakerSub) matchmakerSub.textContent = `REPLAYING BOUT ${boutNumber}`;
     $("[data-fight-status]").textContent = "Shared tape · no credit used.";
     status.textContent = "Watching a shared tape from the corner.";
-    playFight({ rumour, tape: JSON.stringify(tape) });
+    playFight({ rumour, tape: JSON.stringify(tape), legacyCornerPrompt: tape.v < 5 });
 }
 
 function renderAuthState() {

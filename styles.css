@@ -167,6 +167,10 @@ main {
     gap: 32px;
 }
 
+.intro-copy {
+    min-width: 0;
+}
+
 .eyebrow {
     margin: 0;
     color: var(--red);
@@ -197,44 +201,78 @@ h1 em {
 }
 
 .series-ticket {
-    flex: 0 0 208px;
+    --brass: #e3bb7a;
+    --plaque-edge: #a17c59;
+    flex: 0 0 clamp(196px, 23vw, 228px);
     display: grid;
-    background: var(--paper-card);
-    border: 1px solid var(--ink);
-    border-top: 4px solid var(--red);
-    box-shadow: 4px 4px 0 #71557f;
+    padding: 5px;
+    color: var(--paper);
+    background: #2d2232;
+    border: 2px solid var(--plaque-edge);
+    box-shadow: inset 0 0 0 2px #1a121e, 4px 4px 0 #554153;
 }
 
 .series-ticket-title {
     min-width: 0;
-    padding: 16px 13px;
+    padding: 10px 9px 13px;
+    border: 1px solid #695168;
+    border-bottom: 0;
     text-align: center;
 }
 
-.series-ticket-title span,
+.series-ticket-title span:not(.belt-emblem),
 .series-ticket small {
     display: block;
-    font: 800 10px/1.35 Arial, sans-serif;
-    letter-spacing: .12em;
+    font: 700 11px/1.3 Consolas, ui-monospace, monospace;
+    letter-spacing: .11em;
     text-transform: uppercase;
 }
 
-.series-ticket-title span {
-    color: var(--red);
+.series-ticket-title span:not(.belt-emblem) {
+    color: var(--brass);
+}
+
+.belt-emblem {
+    position: relative;
+    display: block;
+    width: 60px;
+    height: 25px;
+    margin: 0 auto 4px;
+}
+
+.belt-emblem::before {
+    content: "";
+    position: absolute;
+    inset: 8px 0;
+    border: 1px solid var(--plaque-edge);
+    background: #483448;
+}
+
+.belt-emblem::after {
+    content: "✦";
+    position: absolute;
+    inset: 2px 15px;
+    display: grid;
+    place-items: center;
+    clip-path: polygon(19% 0, 81% 0, 100% 27%, 100% 73%, 81% 100%, 19% 100%, 0 73%, 0 27%);
+    color: #392322;
+    background: var(--brass);
+    box-shadow: inset 0 0 0 2px #af8153;
+    font: 700 13px/1 Georgia, serif;
 }
 
 .series-ticket-title strong {
     display: block;
-    margin-top: 3px;
-    font: 700 26px/1.05 Georgia, serif;
+    margin-top: 4px;
+    font: 700 clamp(23px, 3vw, 27px)/1.2 Georgia, serif;
     text-wrap: balance;
 }
 
 .series-ticket small {
-    padding: 9px 10px;
-    border-top: 1px dashed var(--muted);
-    color: var(--ink);
-    background: var(--acid);
+    padding: 7px 8px;
+    border: 1px solid #695168;
+    color: var(--acid);
+    background: #1a141e;
     text-align: center;
     text-wrap: balance;
     font-variant-numeric: tabular-nums;
@@ -423,15 +461,18 @@ h1 em {
 }
 
 .tagline-badge {
+    --tagline-edge: #a889b6;
     display: block;
-    width: min(100%, 23rem);
-    padding: 6px 10px;
-    color: var(--ink);
-    background: var(--paper-card);
-    border-inline-start: 4px solid #9b7baa;
-    box-shadow: 2px 2px 0 #1f1724;
-    font: 700 10.5px/1.25 Arial, sans-serif;
-    letter-spacing: .04em;
+    width: fit-content;
+    max-width: 100%;
+    padding: 5px 11px;
+    color: #eadfec;
+    background: #211826;
+    border: 1px solid var(--tagline-edge);
+    border-inline-width: 3px;
+    box-shadow: inset 0 0 0 1px #392a3f, 2px 2px 0 #140e19;
+    font: 700 11px/1.3 Consolas, ui-monospace, monospace;
+    letter-spacing: .025em;
     text-transform: uppercase;
     text-align: center;
     text-wrap: balance;
@@ -439,7 +480,7 @@ h1 em {
 }
 
 .corner-away .tagline-badge {
-    border-inline-start-color: var(--acid);
+    --tagline-edge: #c3a476;
 }
 
 .fighter-mark {
@@ -2569,15 +2610,16 @@ h1 em {
     }
 
     .series-ticket {
-        width: min(100% - 4px, 270px);
-        grid-template-columns: minmax(0, 1fr) minmax(0, 100px);
+        width: min(100% - 4px, 274px);
+        grid-template-columns: minmax(0, 1fr) minmax(0, 91px);
         flex: none;
         margin: 8px 0 4px;
     }
 
     .series-ticket-title {
-        padding: 9px 10px;
-        text-align: start;
+        padding: 7px 6px 9px;
+        border-bottom: 1px solid #695168;
+        border-inline-end: 0;
     }
 
     .series-ticket-title strong {
@@ -2587,8 +2629,6 @@ h1 em {
     .series-ticket small {
         display: grid;
         place-items: center;
-        border-top: 0;
-        border-inline-start: 1px dashed var(--muted);
     }
 
     .lede {

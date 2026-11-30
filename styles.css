@@ -196,38 +196,48 @@ h1 em {
     font: 500 18px/1.6 Georgia, serif;
 }
 
-.round-stamp {
-    width: 132px;
-    height: 132px;
-    flex: 0 0 132px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    border: 2px solid var(--red);
-    border-radius: 50%;
-    color: var(--red);
-    transform: rotate(8deg);
+.series-ticket {
+    flex: 0 0 208px;
+    display: grid;
+    background: var(--paper-card);
+    border: 1px solid var(--ink);
+    border-top: 4px solid var(--red);
+    box-shadow: 4px 4px 0 #71557f;
+}
+
+.series-ticket-title {
+    min-width: 0;
+    padding: 16px 13px;
     text-align: center;
-    padding: 10px;
-    box-sizing: border-box;
 }
 
-.round-stamp span,
-.round-stamp small {
-    font: 900 9.5px/1 Arial, sans-serif;
+.series-ticket-title span,
+.series-ticket small {
+    display: block;
+    font: 800 10px/1.35 Arial, sans-serif;
     letter-spacing: .12em;
+    text-transform: uppercase;
 }
 
-.round-stamp strong {
-    margin: 5px 0;
-    font: 700 16px/1.1 Georgia, serif;
-    letter-spacing: .02em;
-    white-space: nowrap;
+.series-ticket-title span {
+    color: var(--red);
 }
 
-.round-stamp small {
-    font-size: 8.5px;
+.series-ticket-title strong {
+    display: block;
+    margin-top: 3px;
+    font: 700 26px/1.05 Georgia, serif;
+    text-wrap: balance;
+}
+
+.series-ticket small {
+    padding: 9px 10px;
+    border-top: 1px dashed var(--muted);
+    color: var(--ink);
+    background: var(--acid);
+    text-align: center;
+    text-wrap: balance;
+    font-variant-numeric: tabular-nums;
 }
 
 .bout {
@@ -298,6 +308,7 @@ h1 em {
     position: relative;
     z-index: 1;
     min-width: 0;
+    align-self: start;
     text-align: center;
     display: flex;
     flex-direction: column;
@@ -443,29 +454,22 @@ h1 em {
 
 .tagline-badge {
     display: block;
-    width: 100%;
-    max-width: 260px;
-    padding: 4px 10px;
-    color: #ffffff;
-    background: #1f1724;
-    border: 1px solid #5a4266;
-    box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.45);
+    width: min(100%, 23rem);
+    padding: 6px 10px;
+    color: var(--ink);
+    background: var(--paper-card);
+    border-inline-start: 4px solid #9b7baa;
+    box-shadow: 2px 2px 0 #1f1724;
     font: 700 10.5px/1.25 Arial, sans-serif;
     letter-spacing: .04em;
     text-transform: uppercase;
     text-align: center;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    box-sizing: border-box;
-}
-
-.corner-home .tagline-badge {
-    border-color: #8b68a0;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
 }
 
 .corner-away .tagline-badge {
-    border-color: #839276;
+    border-inline-start-color: var(--acid);
 }
 
 .fighter-mark {
@@ -2520,28 +2524,27 @@ h1 em {
         font-size: clamp(38px, 10vw, 52px);
     }
 
-    .round-stamp {
-        width: 104px;
-        height: 104px;
-        flex-basis: 104px;
-        align-self: flex-end;
-        margin-right: 12px;
-        margin-top: -6px;
-        padding: 6px;
+    .series-ticket {
+        width: min(100% - 4px, 270px);
+        grid-template-columns: minmax(0, 1fr) minmax(0, 100px);
+        flex: none;
+        margin: 8px 0 4px;
     }
 
-    .round-stamp strong {
-        margin: 3px 0;
-        font-size: 11.5px;
-        line-height: 1.05;
-        letter-spacing: .01em;
-        white-space: nowrap;
+    .series-ticket-title {
+        padding: 9px 10px;
+        text-align: start;
     }
 
-    .round-stamp span,
-    .round-stamp small {
-        font-size: 7.5px;
-        letter-spacing: .1em;
+    .series-ticket-title strong {
+        font-size: 21px;
+    }
+
+    .series-ticket small {
+        display: grid;
+        place-items: center;
+        border-top: 0;
+        border-inline-start: 1px dashed var(--muted);
     }
 
     .lede {
@@ -2585,21 +2588,9 @@ h1 em {
     }
 
     .tagline-badge {
-        font-size: 8.5px;
-        line-height: 1.25;
-        letter-spacing: .03em;
-        padding: 3px 5px;
-        max-width: 100%;
-        white-space: normal;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-        word-break: break-word;
-        min-height: 24px;
-        max-height: 28px;
-        text-align: center;
+        font-size: 10px;
+        letter-spacing: .02em;
+        padding: 5px 6px;
     }
 
     .corner-label {
@@ -2910,24 +2901,6 @@ h1 em {
         padding-inline: 12px;
     }
 
-    .round-stamp {
-        width: 94px;
-        height: 94px;
-        flex-basis: 94px;
-        margin-right: 4px;
-        padding: 5px;
-    }
-
-    .round-stamp strong {
-        font-size: 11px;
-        margin: 2px 0;
-    }
-
-    .round-stamp span,
-    .round-stamp small {
-        font-size: 7px;
-    }
-
     h1 {
         font-size: clamp(34px, 11vw, 42px);
     }
@@ -2950,13 +2923,6 @@ h1 em {
         width: 42px;
         height: 42px;
         font-size: 18px;
-    }
-
-    .tagline-badge {
-        font-size: 8px;
-        padding: 2px 4px;
-        min-height: 22px;
-        max-height: 26px;
     }
 
     .corner-label b {

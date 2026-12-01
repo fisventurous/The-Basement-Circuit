@@ -656,6 +656,13 @@ function makeChallengerFromBill(bill, boutIndex = 0, adaptation = null) {
     }
     const seedNum = hash(`${bill?.seed || 1}|${pete.id}|${boutIndex}`);
     const maxHp = 52 + baseStats.guard * 4 + (seedNum % 8) + 4;
+    const earlyQuirks = {
+        speed: "Quick off the mark",
+        shell: "Stubborn behind tight wraps",
+        heavy: "Swings from the boots",
+        counter: "Baits the lead hand",
+        erratic: "Unpredictable tempo",
+    };
     return {
         name: pete.name,
         title: pete.title,
@@ -666,7 +673,7 @@ function makeChallengerFromBill(bill, boutIndex = 0, adaptation = null) {
         look: pete.visualLook,
         strength: pete.habit,
         weakness: adaptation?.summary || "Settling into the first bell.",
-        quirk: boutIndex === 2 ? "Championship form · leaves nothing in the corner." : pete.habit,
+        quirk: boutIndex === 2 ? "Championship form · leaves nothing in the corner." : (earlyQuirks[pete.behaviour?.early] || "Basement regular"),
         stats: baseStats,
         moves: pete.moves.map((move) => ({ ...move })),
         behaviour: pete.behaviour || { early: "speed", late: "wild" },
@@ -1383,7 +1390,6 @@ function resolveBillAttack(actor, target, moveData, random, round, bill, home, a
         }
         if (target.forcedReckless) {
             dmg *= 1.2;
-            target.forcedReckless = false;
         }
         if (target.guardUp) {
             const pierceGuard = (kind === "feint" || kind === "trick") && context.counterRead;
@@ -1400,7 +1406,6 @@ function resolveBillAttack(actor, target, moveData, random, round, bill, home, a
     const finalDamage = hit ? Math.max(1, Math.round(dmg)) : 0;
     target.hp = Math.max(0, target.hp - finalDamage);
     actor.guardUp = false;
-    actor.forcedReckless = false;
 
     const text = narrate(actor, target, move, kind, finalDamage, critical, false, null, random);
     return makeBillLogEntry(actor, target, move, kind, finalDamage, critical, text, round, home, away, {
@@ -1495,8 +1500,13 @@ function simulateBillFight(fighterProfile, bill, options = {}) {
         const roundRand = randomFrom(hash(`${bill?.seed || 1}|${boutIndex}|r${round}|${phaseKey}`));
 
         const fatigueDrop = (round >= 4 ? (bill?.rule?.effectId === "steam_vent" ? 2 : 1) : 0);
-        home.stats.speed = Math.max(1, home.baseSpeed - fatigueDrop - (home.hp < home.maxHp * 0.4 ? 1 : 0) + (home.fatigueClear || 0) + (home.speedBoost || 0) - (home.speedPenalty || 0));
-        away.stats.speed = Math.max(1, away.baseSpeed - fatigueDrop - (away.hp < away.maxHp * 0.4 ? 1 : 0) - (away.speedPenalty || 0));
+        const computeBillSpeed = (fighter, extraClear = 0) => {
+            const woundDrop = fighter.hp < fighter.maxHp * 0.4 ? 1 : 0;
+            const netFatigue = Math.max(0, fatigueDrop + woundDrop - extraClear);
+            return Math.max(1, fighter.baseSpeed - netFatigue + (fighter.speedBoost || 0) - (fighter.speedPenalty || 0));
+        };
+        home.stats.speed = computeBillSpeed(home, home.fatigueClear || 0);
+        away.stats.speed = computeBillSpeed(away, 0);
         home.speedBoost = 0;
         home.speedPenalty = 0;
         away.speedPenalty = 0;
@@ -1518,6 +1528,9 @@ function simulateBillFight(fighterProfile, bill, options = {}) {
             edgeSpent = true;
             edgeTriggeredThisRound = true;
             resolveActiveEdgeTurn(home, away, { ...activeEdgeObj, baseId: edgeBaseId }, round, log);
+            home.stats.speed = computeBillSpeed(home, home.fatigueClear || 0);
+            home.speedBoost = 0;
+            if (log.length > 0) log[log.length - 1].homeSpeed = home.stats.speed;
             if (away.hp <= 0) break;
         }
 
@@ -1540,6 +1553,10 @@ function simulateBillFight(fighterProfile, bill, options = {}) {
                 } else {
                     move = home.moves[Math.floor(roundRand() * home.moves.length)];
                 }
+            } else if (away.forcedReckless) {
+                move = away.moves.find((item) => item.kind === "strike")
+                    || away.moves.find((item) => item.kind !== "brace")
+                    || away.moves[0];
             } else {
                 const readKind = currentRead?.expectedKind || adaptation?.preferredKind;
                 if (readKind && (pauseRound || roundRand() < 0.45)) {
@@ -1557,6 +1574,7 @@ function simulateBillFight(fighterProfile, bill, options = {}) {
             actor.lastMove = move.kind;
             if (home.hp <= 0 || away.hp <= 0) break;
         }
+        away.forcedReckless = false;
     }
 
     const homePctInitial = home.hp / home.maxHp;

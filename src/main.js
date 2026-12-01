@@ -174,7 +174,7 @@ function randomSeed32() {
 let currentPeteIndex = Math.floor(Math.random() * PETE_ROSTER.length);
 let activeBill = buildFightBill(artwork.venue.id, currentPeteIndex, randomSeed32());
 let selectedEdgeId = activeBill.edges[0].id;
-let seriesBill = activeBill;
+let seriesBill = null;
 let seriesEdgeId = selectedEdgeId;
 let edgeSpent = false;
 let adaptation = null;
@@ -463,7 +463,7 @@ function resetDraft() {
     currentPeteIndex = Math.floor(Math.random() * PETE_ROSTER.length);
     activeBill = buildFightBill(artwork.venue.id, currentPeteIndex, randomSeed32());
     selectedEdgeId = activeBill.edges[0].id;
-    seriesBill = activeBill;
+    seriesBill = null;
     seriesEdgeId = selectedEdgeId;
     renderOpeningArtwork();
     renderFightBill();
@@ -816,7 +816,7 @@ function makeRoundEntry(event) {
     const mark = document.createElement("span");
     const description = document.createElement("p");
     const damage = document.createElement("small");
-    const awayLabel = (seriesBill?.pete?.name || "PETE").toUpperCase();
+    const awayLabel = (legacyReplayState ? "PIGEON PETE" : (seriesBill?.pete?.name || "PETE")).toUpperCase();
 
     round.textContent = event.round === 8 ? "Tie-Breaker" : `Round ${event.round}`;
     if (event.round === 8) item.className = "round-sudden-death ";
@@ -1361,6 +1361,7 @@ function openSharedFight() {
 
     if (decoded.mode === "legacy") {
         legacyReplayState = decoded;
+        seriesBill = null;
         boutNumber = decoded.rematch + 1;
         adaptation = null;
         renderVenue();
@@ -1442,7 +1443,9 @@ function openZoom(isChallenger) {
     zoomDialog.dataset.corner = isChallenger ? "away" : "home";
     const stageArt = isChallenger ? stageAwayArt : stageHomeArt;
     const avatarEl = isChallenger ? awayAvatar : homeAvatar;
-    const name = isChallenger ? (seriesBill?.pete?.name || activeBill.pete.name) : currentFighter?.name || artwork.unknown.name;
+    const name = isChallenger
+        ? (legacyReplayState ? "Pigeon Pete" : (seriesBill?.pete?.name || activeBill.pete.name))
+        : currentFighter?.name || artwork.unknown.name;
     const img = stageArt?.querySelector("img") || avatarEl?.querySelector("img");
     const svg = stageArt?.querySelector("svg") || avatarEl?.querySelector("svg");
     if (zoomMedia) {

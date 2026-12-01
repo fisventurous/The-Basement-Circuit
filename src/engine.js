@@ -1160,6 +1160,457 @@ function simulateFight(line, tactic = "push", rematch = 0, fighterProfile = null
     };
 }
 
+const CORNER_READS = {
+    "Winding Up": {
+        expectedKind: "strike",
+        hint: "plants his back boot and cocks the heavy glove. Brace or beat him to it.",
+    },
+    "Shelled Up": {
+        expectedKind: "brace",
+        hint: "locks both elbows tight across his chin. Feints or tricks prise him open.",
+    },
+    Rattled: {
+        expectedKind: "feint",
+        hint: "footwork goes ragged and wide. A straight strike lands clean.",
+    },
+    "Counter-Ready": {
+        expectedKind: "trick",
+        hint: "baits your lead hand for a snap return. Tricks or a patient guard break his tempo.",
+    },
+    Desperate: {
+        expectedKind: "strike",
+        hint: "drops all caution and swings from the heels. Keep your guard high.",
+    },
+};
+
+function getPeteCornerRead(pete, round, state = {}, adaptation = null) {
+    const hpRatio = state.peteHpRatio ?? 1;
+    const behaviour = pete?.behaviour || { early: "speed", late: "wild" };
+    let mood;
+    if (hpRatio < 0.36) {
+        mood = "Desperate";
+    } else if (round <= 3 && adaptation?.tag === "Iron Shell") {
+        mood = "Shelled Up";
+    } else if (round <= 3 && adaptation?.tag === "Wary Eyes") {
+        mood = "Counter-Ready";
+    } else if (round <= 3 && adaptation?.tag === "Cocky Champion") {
+        mood = "Winding Up";
+    } else {
+        const phaseTrait = round <= 3 ? behaviour.early : behaviour.late;
+        mood = ({
+            shell: "Shelled Up",
+            counter: "Counter-Ready",
+            heavy: "Winding Up",
+            erratic: "Rattled",
+            rattled: "Rattled",
+            wild: "Desperate",
+            gassed: "Rattled",
+            speed: round >= 4 ? "Rattled" : "Winding Up",
+        })[phaseTrait] || "Winding Up";
+    }
+    const detail = CORNER_READS[mood];
+    return {
+        mood,
+        expectedKind: detail.expectedKind,
+        tell: `${pete?.name || "Pete"} ${detail.hint}`,
+    };
+}
+
+function deriveAdaptation(prevBout, prevAdaptation = null) {
+    const nextBoutIndex = prevAdaptation ? Math.min(2, (prevAdaptation.boutIndex || 1) + 1) : 1;
+    const counts = { strike: 0, feint: 0, trick: 0, brace: 0 };
+    for (const event of prevBout?.log || []) {
+        if (event.isHome && !event.edgeEvent && event.moveKind && counts[event.moveKind] !== undefined) {
+            counts[event.moveKind] += 1;
+        }
+    }
+    const dominantKind = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] || "strike";
+    if (nextBoutIndex >= 2) {
+        return prevBout?.won
+            ? {
+                boutIndex: 2,
+                tag: "Cornered Championship",
+                statDelta: { speed: 1, guard: -1 },
+                preferredKind: "strike",
+                waryOf: dominantKind,
+                summary: "Cornered in the decider; steps inside fast and chases a knockout.",
+            }
+            : {
+                boutIndex: 2,
+                tag: "All-In Championship",
+                statDelta: { power: 1, guard: -1 },
+                preferredKind: "strike",
+                waryOf: dominantKind,
+                summary: "All-in for the Odd Belt; swings heavy to close out the series.",
+            };
+    }
+    if (prevBout?.won && (dominantKind === "feint" || dominantKind === "trick")) {
+        return {
+            boutIndex: 1,
+            tag: "Wary Eyes",
+            statDelta: { speed: 1, power: -1 },
+            preferredKind: "trick",
+            waryOf: dominantKind,
+            summary: "Wary of tricks after bout 1; keeps his eyes on your lead hand.",
+        };
+    }
+    if (prevBout?.won) {
+        return {
+            boutIndex: 1,
+            tag: "Iron Shell",
+            statDelta: { guard: 1, speed: -1 },
+            preferredKind: "brace",
+            waryOf: "strike",
+            summary: "Tucks deeper behind his guard after taking heavy leather in bout 1.",
+        };
+    }
+    return {
+        boutIndex: 1,
+        tag: "Cocky Champion",
+        statDelta: { power: 1, guard: -1 },
+        preferredKind: "strike",
+        waryOf: null,
+        summary: "Feeling cocky after bout 1; swings harder and leaves gaps upstairs.",
+    };
+}
+
+function isGoodCornerCounter(moveKind, mood) {
+    if (mood === "Shelled Up") return moveKind === "feint" || moveKind === "trick";
+    if (mood === "Winding Up" || mood === "Desperate") return moveKind === "brace" || moveKind === "trick";
+    if (mood === "Rattled") return moveKind === "strike";
+    if (mood === "Counter-Ready") return moveKind === "trick" || moveKind === "brace";
+    return false;
+}
+
+function makeBillLogEntry(actor, target, move, kind, damage, critical, text, round, home, away, extra = {}) {
+    return {
+        actor: actor.name,
+        target: target.name,
+        isHome: actor.isHome,
+        move,
+        moveKind: kind,
+        damage,
+        critical,
+        counter: Boolean(extra.counter),
+        edgeEvent: Boolean(extra.edgeEvent),
+        braceHeal: extra.braceHeal || 0,
+        text,
+        round,
+        homeHp: home.hp,
+        awayHp: away.hp,
+        homeMaxHp: home.maxHp,
+        awayMaxHp: away.maxHp,
+        homeSpeed: home.stats.speed,
+        awaySpeed: away.stats.speed,
+    };
+}
+
+function resolveBillAttack(actor, target, moveData, random, round, bill, home, away, context = {}) {
+    const effectId = bill?.rule?.effectId || "";
+    const edgeBase = actor.isHome ? actor.edgeBase : null;
+    const targetEdgeBase = target.isHome ? target.edgeBase : null;
+    const move = moveData.name;
+    const kind = moveData.kind;
+
+    if (kind === "brace") {
+        actor.guardUp = true;
+        let braceHeal = 0;
+        if (effectId === "tight_ropes") {
+            braceHeal = Math.min(3, actor.maxHp - actor.hp);
+            actor.hp += braceHeal;
+        }
+        if (effectId === "lock_current") actor.speedPenalty = 1;
+        const suffix = braceHeal > 0 ? ` Tight ropes rebound for +${braceHeal} HP.` : "";
+        return makeBillLogEntry(
+            actor,
+            target,
+            move,
+            kind,
+            0,
+            false,
+            narrate(actor, target, move, kind, 0, false, false, null, random) + suffix,
+            round,
+            home,
+            away,
+            { braceHeal },
+        );
+    }
+
+    let acc = 0.70 + (actor.stats.speed - target.stats.speed) * 0.025;
+    if (effectId === "echo_vault" && kind === "feint") acc += 0.15;
+    if (effectId === "arch_ambush" && context.isFirstInRound) acc += 0.10;
+    if (edgeBase === "footwork" && kind === "feint") acc += 0.15;
+    if (edgeBase === "grit" && actor.hp < actor.maxHp * 0.35) acc += 0.15;
+    if (edgeBase === "rosin" && kind === "strike" && !actor.usedRosinRound) {
+        acc += 0.15;
+        actor.usedRosinRound = true;
+    }
+    if (targetEdgeBase === "footwork" && !actor.isHome && context.mood === "Counter-Ready") acc -= 0.10;
+    if (actor.unsettled) {
+        acc -= 0.12;
+        actor.unsettled = false;
+    }
+    if (actor.forcedReckless) acc -= 0.15;
+
+    const hit = random() < clamp(acc, 0.42, 0.94);
+    let critChance = 0.05 + (actor.specificity || 0) * 0.025;
+    if (effectId === "arch_ambush" && context.isFirstInRound) critChance += 0.15;
+    if (edgeBase === "grit" && actor.hp < actor.maxHp * 0.35) critChance += 0.15;
+    const critical = hit && random() < critChance;
+
+    const moveScale = kind === "trick" ? 1.2 : kind === "feint" ? 0.8 : 1;
+    let dmg = hit ? (6 + actor.stats.power + random() * 4) * moveScale * (critical ? 1.5 : 1) : 0;
+
+    if (hit) {
+        if (effectId === "steam_vent" && kind === "strike") dmg *= 1.15;
+        if (effectId === "boiler_pressure" && round <= 2) actor.steamCharged = true;
+        if (effectId === "boiler_pressure" && round === 3 && actor.steamCharged) {
+            dmg *= 1.2;
+            actor.steamCharged = false;
+        }
+        if (effectId === "lock_current" && (kind === "trick" || kind === "feint")) dmg *= 1.2;
+        if (effectId === "press_jam" && actor.lastMove && actor.lastMove !== kind) dmg *= 1.15;
+        if (effectId === "bay_crate" && round >= 5 && (kind === "strike" || kind === "trick")) dmg *= 1.2;
+        if (edgeBase === "wraps" && kind === "strike" && round <= 3) dmg *= 1.2;
+        if (context.counterRead) dmg *= 1.22;
+        if (target.slipped) {
+            dmg *= 1.2;
+            target.slipped = false;
+        }
+        if (target.stained) {
+            dmg *= 1.15;
+            target.stained = false;
+        }
+        if (target.forcedReckless) {
+            dmg *= 1.2;
+            target.forcedReckless = false;
+        }
+        if (target.guardUp) {
+            const pierceGuard = (kind === "feint" || kind === "trick") && context.counterRead;
+            if (!pierceGuard) {
+                dmg *= targetEdgeBase === "sponge" ? 0.35 : 0.55;
+            }
+        }
+        if (effectId === "echo_vault" && kind === "feint") target.unsettled = true;
+        if (effectId === "wet_ink" && critical) target.stained = true;
+    } else if (effectId === "slick_planks" && kind === "strike" && edgeBase !== "rosin") {
+        actor.slipped = true;
+    }
+
+    const finalDamage = hit ? Math.max(1, Math.round(dmg)) : 0;
+    target.hp = Math.max(0, target.hp - finalDamage);
+    actor.guardUp = false;
+    actor.forcedReckless = false;
+
+    const text = narrate(actor, target, move, kind, finalDamage, critical, false, null, random);
+    return makeBillLogEntry(actor, target, move, kind, finalDamage, critical, text, round, home, away, {
+        counter: Boolean(hit && context.counterRead),
+    });
+}
+
+function resolveActiveEdgeTurn(home, away, edge, round, log) {
+    if (edge.baseId === "flask") {
+        const heal = Math.min(18, home.maxHp - home.hp);
+        home.hp += heal;
+        home.fatigueClear = 1;
+        log.push(makeBillLogEntry(
+            home,
+            away,
+            edge.name,
+            "brace",
+            0,
+            false,
+            `${home.name} drinks from ${edge.name}, recovering ${heal} HP and clearing a step of fatigue.`,
+            round,
+            home,
+            away,
+            { edgeEvent: true },
+        ));
+    } else if (edge.baseId === "taunt") {
+        away.guardUp = false;
+        away.forcedReckless = true;
+        log.push(makeBillLogEntry(
+            home,
+            away,
+            edge.name,
+            "trick",
+            0,
+            false,
+            `${home.name} springs ${edge.name}! ${away.name} drops his guard and rushes in recklessly.`,
+            round,
+            home,
+            away,
+            { edgeEvent: true },
+        ));
+    } else if (edge.baseId === "bellringer") {
+        const stun = Math.min(6, away.hp);
+        away.hp = Math.max(0, away.hp - stun);
+        home.speedBoost = 3;
+        log.push(makeBillLogEntry(
+            home,
+            away,
+            edge.name,
+            "trick",
+            stun,
+            false,
+            `${home.name} rings ${edge.name}, snapping ${away.name} off-balance for ${stun} stun damage!`,
+            round,
+            home,
+            away,
+            { edgeEvent: true },
+        ));
+    }
+}
+
+function simulateBillFight(fighterProfile, bill, options = {}) {
+    const boutIndex = options.boutIndex || 0;
+    const adaptation = options.adaptation || null;
+    const phaseCalls = options.phaseCalls || {};
+    const billEdges = bill?.edges || [];
+    const activeEdgeObj = billEdges.find((item) => item.id === options.edgeId)
+        || CORNER_EDGES.find((item) => item.id === options.edgeId)
+        || CORNER_EDGES[0];
+    const edgeBaseId = activeEdgeObj.baseId || activeEdgeObj.id;
+
+    const home = combatant(fighterProfile, true);
+    home.edgeBase = edgeBaseId;
+    if (edgeBaseId === "wraps") home.baseSpeed = Math.max(1, home.baseSpeed - 1);
+    home.stats.speed = home.baseSpeed;
+
+    const away = combatant(makeChallengerFromBill(bill, boutIndex, adaptation), false);
+    const log = [];
+    const reads = {};
+    let edgeSpent = Boolean(options.edgeSpent);
+    let activePhaseCall = null;
+
+    for (let round = 1; round <= MAX_ROUNDS && home.hp > 0 && away.hp > 0; round++) {
+        const pauseRound = round === 2 || round === 4 || round === 6;
+        const phaseKey = round <= 1
+            ? "open"
+            : round <= 3
+                ? (phaseCalls[2] || "auto")
+                : round <= 5
+                    ? (phaseCalls[4] || "auto")
+                    : (phaseCalls[6] || "auto");
+        const roundRand = randomFrom(hash(`${bill?.seed || 1}|${boutIndex}|r${round}|${phaseKey}`));
+
+        const fatigueDrop = (round >= 4 ? (bill?.rule?.effectId === "steam_vent" ? 2 : 1) : 0);
+        home.stats.speed = Math.max(1, home.baseSpeed - fatigueDrop - (home.hp < home.maxHp * 0.4 ? 1 : 0) + (home.fatigueClear || 0) + (home.speedBoost || 0) - (home.speedPenalty || 0));
+        away.stats.speed = Math.max(1, away.baseSpeed - fatigueDrop - (away.hp < away.maxHp * 0.4 ? 1 : 0) - (away.speedPenalty || 0));
+        home.speedBoost = 0;
+        home.speedPenalty = 0;
+        away.speedPenalty = 0;
+        home.usedRosinRound = false;
+
+        let currentRead = null;
+        if (pauseRound) {
+            currentRead = getPeteCornerRead(away, round, {
+                peteHpRatio: away.hp / away.maxHp,
+                playerHpRatio: home.hp / home.maxHp,
+                peteLastKind: away.lastMove,
+            }, adaptation);
+            reads[round] = currentRead;
+            activePhaseCall = phaseCalls[round] || null;
+        }
+
+        let edgeTriggeredThisRound = false;
+        if (pauseRound && activePhaseCall === "edge" && !edgeSpent && activeEdgeObj.kind === "active") {
+            edgeSpent = true;
+            edgeTriggeredThisRound = true;
+            resolveActiveEdgeTurn(home, away, { ...activeEdgeObj, baseId: edgeBaseId }, round, log);
+            if (away.hp <= 0) break;
+        }
+
+        const first = home.stats.speed + roundRand() * 4 >= away.stats.speed + roundRand() * 4 ? home : away;
+        const second = first === home ? away : home;
+
+        for (const actor of [first, second]) {
+            const target = actor === home ? away : home;
+            let move;
+            let counterRead = false;
+
+            if (actor === home) {
+                if (pauseRound && !edgeTriggeredThisRound && /^move-[012]$/.test(activePhaseCall || "")) {
+                    const idx = Number(activePhaseCall.slice(-1));
+                    move = home.moves[idx] || home.moves[0];
+                    counterRead = Boolean(currentRead && isGoodCornerCounter(move.kind, currentRead.mood));
+                } else if (!pauseRound && /^move-[012]$/.test(activePhaseCall || "") && roundRand() < 0.55) {
+                    const idx = Number(activePhaseCall.slice(-1));
+                    move = home.moves[idx] || home.moves[0];
+                } else {
+                    move = home.moves[Math.floor(roundRand() * home.moves.length)];
+                }
+            } else {
+                const readKind = currentRead?.expectedKind || adaptation?.preferredKind;
+                if (readKind && (pauseRound || roundRand() < 0.45)) {
+                    move = away.moves.find((item) => item.kind === readKind) || away.moves[Math.floor(roundRand() * away.moves.length)];
+                } else {
+                    move = away.moves[Math.floor(roundRand() * away.moves.length)];
+                }
+            }
+
+            log.push(resolveBillAttack(actor, target, move, roundRand, round, bill, home, away, {
+                isFirstInRound: actor === first,
+                counterRead,
+                mood: currentRead?.mood,
+            }));
+            actor.lastMove = move.kind;
+            if (home.hp <= 0 || away.hp <= 0) break;
+        }
+    }
+
+    const homePctInitial = home.hp / home.maxHp;
+    const awayPctInitial = away.hp / away.maxHp;
+    if (home.hp > 0 && away.hp > 0 && Math.abs(homePctInitial - awayPctInitial) <= 0.14) {
+        const tieRand = randomFrom(hash(`${bill?.seed || 1}|${boutIndex}|r8|tie`));
+        const first = home.stats.speed + tieRand() * 4 >= away.stats.speed + tieRand() * 4 ? home : away;
+        const second = first === home ? away : home;
+        for (const actor of [first, second]) {
+            const target = actor === home ? away : home;
+            const move = actor.moves[0] ?? { name: "Desperation strike", kind: "strike" };
+            const tieEvent = resolveBillAttack(actor, target, move, tieRand, 8, bill, home, away, { isFirstInRound: actor === first });
+            tieEvent.text = `[SUDDEN DEATH] ${tieEvent.text}`;
+            log.push(tieEvent);
+            if (home.hp <= 0 || away.hp <= 0) break;
+        }
+    }
+
+    let winner;
+    let verdict;
+    const hadTieBreaker = log.some((entry) => entry.round === 8);
+    if (home.hp <= 0) {
+        winner = away;
+        verdict = hadTieBreaker ? "SUDDEN-DEATH KNOCKOUT" : "KNOCKOUT";
+    } else if (away.hp <= 0) {
+        winner = home;
+        verdict = hadTieBreaker ? "SUDDEN-DEATH KNOCKOUT" : "KNOCKOUT";
+    } else {
+        const homePct = home.hp / home.maxHp;
+        const awayPct = away.hp / away.maxHp;
+        if (Math.abs(homePct - awayPct) >= 0.04) {
+            winner = homePct > awayPct ? home : away;
+            verdict = hadTieBreaker ? "TIE-BREAKER DECISION" : "UNANIMOUS DECISION";
+        } else {
+            const homeDamage = log.filter((entry) => entry.isHome).reduce((sum, entry) => sum + entry.damage, 0);
+            const awayDamage = log.filter((entry) => !entry.isHome).reduce((sum, entry) => sum + entry.damage, 0);
+            winner = homeDamage >= awayDamage ? home : away;
+            verdict = hadTieBreaker ? "TIE-BREAKER DECISION" : homeDamage !== awayDamage ? "SPLIT DECISION" : "UNDERGROUND VERDICT";
+        }
+    }
+
+    return {
+        fighter: home,
+        challenger: away,
+        winner: winner.name,
+        won: winner === home,
+        rounds: log.at(-1)?.round ?? 0,
+        verdict,
+        log,
+        reads,
+        edgeSpentOut: edgeSpent,
+    };
+}
+
 function validateContenderLine(line) {
     if (typeof line !== "string") return { ok: false, reason: "Give your contender a proper name or description." };
     const clean = line.trim().replace(/\s+/g, " ");
@@ -1220,6 +1671,9 @@ export {
     drawCornerEdges,
     buildFightBill,
     makeChallengerFromBill,
+    getPeteCornerRead,
+    deriveAdaptation,
+    simulateBillFight,
     makeFighter,
     makeChallenger,
     restoreFighter,

@@ -8,6 +8,16 @@
     --red: #ba2e22;
     --acid: #d5e36b;
     --line: rgba(43, 34, 49, 0.22);
+    --stat-power-ink: #b8291d;
+    --stat-speed-ink: #5d730a;
+    --stat-guard-ink: #5a3c74;
+    --stat-trick-ink: #1e6268;
+    --stat-health-ink: #236846;
+    --stat-power-dark: #ff8e7a;
+    --stat-speed-dark: #d5e36b;
+    --stat-guard-dark: #d1b6eb;
+    --stat-trick-dark: #87c6be;
+    --stat-health-dark: #84dfa7;
     font-family: Arial, sans-serif;
     background: var(--paper);
     color: var(--ink);
@@ -1555,14 +1565,16 @@ main {
 
 .card-dossier .dossier-head {
     position: relative;
-    display: flex;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    gap: 14px;
+    gap: 8px 14px;
     padding-bottom: 14px;
     border-bottom: 1px solid #dcd1c2;
 }
 
 .dossier-avatar {
+    grid-row: 1 / span 2;
     width: 92px;
     height: 92px;
     padding: 0;
@@ -1718,17 +1730,18 @@ main {
 .dossier-titles h3 {
     margin: 2px 0 0;
     color: #1f1425;
-    font: 700 clamp(20px, 2.4vw, 26px)/1.15 Georgia, serif;
+    font: 700 clamp(19px, 2.2vw, 25px)/1.15 Georgia, serif;
     letter-spacing: -.01em;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
 }
 
 .dossier-number {
     display: inline-flex;
-    flex-direction: column;
+    flex-direction: row;
     align-items: center;
-    justify-content: center;
-    padding: 6px 12px;
+    justify-self: start;
+    gap: 6px;
+    padding: 4px 10px;
     background: #2b2231;
     color: #f5eedf;
     border: 1px solid #4d3856;
@@ -1738,8 +1751,11 @@ main {
     font-weight: 800;
     letter-spacing: .1em;
     text-align: center;
-    line-height: 1.35;
-    flex-shrink: 0;
+    line-height: 1.2;
+}
+
+.dossier-number br {
+    display: none;
 }
 
 .card-away .dossier-number {
@@ -1784,7 +1800,7 @@ main {
 
 .trait-card {
     min-width: 0;
-    padding: 12px 14px;
+    padding: 11px 11px;
     background: #fbf8f2;
     border: 1px solid #dcd1c2;
     border-top: 3px solid #825e94;
@@ -1852,39 +1868,75 @@ main {
     border-top-color: #427278;
 }
 
-.trait-card>span:not(.trait-icon) {
+.ui-icon {
     display: inline-block;
-    margin: 0 0 6px;
-    color: #4a3852;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: .07em;
-    text-transform: uppercase;
-    vertical-align: middle;
+    width: 14px;
+    height: 14px;
+    flex: none;
+    vertical-align: -2px;
 }
+
+.stat-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 800;
+}
+
+.stat-power { color: var(--stat-power-ink); }
+.stat-speed { color: var(--stat-speed-ink); }
+.stat-guard { color: var(--stat-guard-ink); }
+.stat-trick { color: var(--stat-trick-ink); }
+.stat-health { color: var(--stat-health-ink); }
+
+.trait-head {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin: 0 0 6px;
+}
+
+.trait-head>span:not(.trait-icon) {
+    color: #4a3852;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+}
+
+.trait-power .trait-head>span:not(.trait-icon),
+.trait-power .trait-icon { color: var(--stat-power-ink); }
+.trait-speed .trait-head>span:not(.trait-icon),
+.trait-speed .trait-icon { color: var(--stat-speed-ink); }
+.trait-guard .trait-head>span:not(.trait-icon),
+.trait-guard .trait-icon { color: var(--stat-guard-ink); }
+.trait-strength .trait-head>span:not(.trait-icon),
+.trait-strength .trait-icon { color: #9c2b21; }
+.trait-weakness .trait-head>span:not(.trait-icon),
+.trait-weakness .trait-icon { color: #675270; }
+.trait-quirk .trait-head>span:not(.trait-icon),
+.trait-quirk .trait-icon { color: var(--stat-trick-ink); }
 
 .trait-card .trait-icon {
     display: inline-grid;
-    width: 22px;
-    height: 22px;
-    margin: 0 8px 6px 0;
+    width: 20px;
+    height: 20px;
     place-items: center;
-    color: #71557f;
-    font: 700 16px/1 Arial, sans-serif;
-    vertical-align: middle;
+    flex: none;
 }
 
 .trait-card b {
     display: block;
     color: #1b1220;
     font: 700 16px/1.45 Arial, sans-serif;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
 }
 
 .trait-card b.trait-stat-row {
     display: flex;
-    align-items: center;
-    gap: 12px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
     margin-top: 6px;
 }
 
@@ -1892,9 +1944,11 @@ main {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    align-self: flex-start;
     min-width: 28px;
-    height: 28px;
-    font: 900 18px/1 Arial, sans-serif;
+    height: 26px;
+    padding: 0 6px;
+    font: 900 16px/1 Arial, sans-serif;
     color: #1b1220;
     background: rgba(43, 34, 49, 0.08);
     border: 1px solid rgba(43, 34, 49, 0.15);
@@ -1902,34 +1956,49 @@ main {
     font-variant-numeric: tabular-nums;
 }
 
+.trait-power .stat-val { color: var(--stat-power-ink); background: #fdece9; border-color: rgba(184, 41, 29, 0.28); }
+.trait-speed .stat-val { color: var(--stat-speed-ink); background: #f2f6d9; border-color: rgba(93, 115, 10, 0.28); }
+.trait-guard .stat-val { color: var(--stat-guard-ink); background: #f0e8f6; border-color: rgba(90, 60, 116, 0.28); }
+
 .stat-pips {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 3px;
+    width: 100%;
+    min-width: 0;
 }
 
 .stat-pips i {
-    display: inline-block;
-    width: 8px;
-    height: 14px;
-    transform: skew(-15deg);
+    display: block;
+    width: auto;
+    height: 11px;
+    transform: skew(-14deg);
     border-radius: 1px;
 }
 
 .trait-power .pip-on {
-    background: var(--red);
+    background: var(--stat-power-ink);
 }
 
 .trait-speed .pip-on {
-    background: #9db226;
+    background: #8da61b;
 }
 
 .trait-guard .pip-on {
-    background: #71557f;
+    background: var(--stat-guard-ink);
 }
 
 .pip-off {
     background: #dfd4c4;
+}
+
+@media (max-width: 1080px) {
+    .trait-card.trait-strength,
+    .trait-card.trait-weakness,
+    .trait-card.trait-quirk {
+        grid-column: 1 / -1;
+        min-height: 0;
+    }
 }
 
 .move-strip {
@@ -1951,16 +2020,61 @@ main {
 }
 
 .move-chip {
-    padding: 7px 13px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
     color: #1e1324;
     background: #ebdff0;
     border: 1px solid #c9b8d2;
     border-radius: 3px;
     box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.12);
     font: 700 12px/1.3 Arial, sans-serif;
-    letter-spacing: .03em;
+    letter-spacing: .02em;
+}
+
+.move-chip small {
+    padding: 2px 5px;
+    border-radius: 2px;
+    font: 800 9.5px/1.1 Arial, sans-serif;
+    letter-spacing: .06em;
     text-transform: uppercase;
 }
+
+.move-chip[data-kind="strike"] { background: #fdece9; border-color: #df9e96; color: #5c1811; }
+.move-chip[data-kind="strike"] .ui-icon,
+.move-chip[data-kind="strike"] small { color: var(--stat-power-ink); }
+.move-chip[data-kind="strike"] small { background: rgba(184, 41, 29, 0.13); }
+
+.move-chip[data-kind="feint"] { background: #f2f6da; border-color: #c7d47c; color: #364306; }
+.move-chip[data-kind="feint"] .ui-icon,
+.move-chip[data-kind="feint"] small { color: var(--stat-speed-ink); }
+.move-chip[data-kind="feint"] small { background: rgba(93, 115, 10, 0.15); }
+
+.move-chip[data-kind="trick"] { background: #e4f3f3; border-color: #93c4c6; color: #123e42; }
+.move-chip[data-kind="trick"] .ui-icon,
+.move-chip[data-kind="trick"] small { color: var(--stat-trick-ink); }
+.move-chip[data-kind="trick"] small { background: rgba(30, 98, 104, 0.14); }
+
+.move-chip[data-kind="brace"] { background: #efe7f5; border-color: #bfa8d2; color: #342144; }
+.move-chip[data-kind="brace"] .ui-icon,
+.move-chip[data-kind="brace"] small { color: var(--stat-guard-ink); }
+.move-chip[data-kind="brace"] small { background: rgba(90, 60, 116, 0.14); }
+
+.tactic-options [data-call] span.role-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font: 800 11px/1.2 Arial, sans-serif;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.tactic-options [data-kind="strike"] span.role-badge { color: var(--stat-power-ink); }
+.tactic-options [data-kind="feint"] span.role-badge { color: var(--stat-speed-ink); }
+.tactic-options [data-kind="trick"] span.role-badge { color: var(--stat-trick-ink); }
+.tactic-options [data-kind="brace"] span.role-badge { color: var(--stat-guard-ink); }
+.tactic-options [data-call="edge"] span.role-badge { color: #8c4511; }
 
 .tactic-picker {
     margin-top: 12px;
@@ -2267,9 +2381,15 @@ main {
 .live-stats {
     display: flex;
     flex-wrap: wrap;
-    gap: 1px 8px;
+    gap: 2px 10px;
     color: var(--arena-note);
 }
+
+.live-corner .stat-power { color: var(--stat-power-dark); }
+.live-corner .stat-speed { color: var(--stat-speed-dark); }
+.live-corner .stat-guard { color: var(--stat-guard-dark); }
+.live-corner .stat-health { color: var(--stat-health-dark); }
+.live-corner .ui-icon { width: 12px; height: 12px; }
 
 .live-stats b { color: var(--paper-card); }
 .live-fatigue { color: var(--corner-colour); }
@@ -3055,13 +3175,12 @@ main {
 
     .trait-card b.trait-stat-row {
         font-size: 14px;
-        flex-wrap: wrap;
         gap: 6px;
     }
 
-    .stat-pips { gap: 2px; max-width: 100%; }
-    .stat-pips i { width: 6px; }
-    .dossier-titles { min-width: 0; overflow-wrap: anywhere; }
+    .stat-pips { gap: 2px; }
+    .stat-pips i { height: 9px; }
+    .dossier-titles { min-width: 0; overflow-wrap: break-word; }
 
     .trait-card:last-child {
         grid-column: 1 / -1;

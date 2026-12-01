@@ -9,16 +9,16 @@
         <link rel="icon" href="pete-mark.svg" type="image/svg+xml" />
         <link rel="preconnect" href="https://gen.pollinations.ai" />
         <link rel="dns-prefetch" href="https://gen.pollinations.ai" />
-        <link rel="stylesheet" href="styles.css?v=circuit21" />
-        <link rel="modulepreload" href="src/main.js?v=circuit19" />
+        <link rel="stylesheet" href="styles.css?v=circuit22" />
+        <link rel="modulepreload" href="src/main.js?v=circuit20" />
         <link rel="modulepreload" href="src/engine.js?v=circuit13" />
         <link rel="modulepreload" href="src/auth.js?v=circuit6" />
         <link rel="modulepreload" href="src/pollinations.js?v=circuit18" />
         <link rel="modulepreload" href="src/config.js?v=circuit6" />
         <link rel="modulepreload" href="src/audio.js?v=circuit6" />
-        <link rel="modulepreload" href="src/offline-art.js?v=circuit13" />
+        <link rel="modulepreload" href="src/offline-art.js?v=circuit14" />
         <link rel="modulepreload" href="src/tape.js?v=circuit1" />
-        <script type="module" src="src/main.js?v=circuit19"></script>
+        <script type="module" src="src/main.js?v=circuit20"></script>
     </head>
     <body>
         <header class="masthead">
@@ -173,7 +173,7 @@
                         </div>
                         <div class="dossier-health" data-home-health>
                             <div class="health-meta">
-                                <span class="eyebrow">GRIT / STAMINA</span>
+                                <span class="eyebrow stat-tag stat-health" data-stat-label="health">GRIT / HEALTH</span>
                                 <b class="health-val" data-home-hp-val>-- HP</b>
                             </div>
                             <div class="health-bar-track">
@@ -202,7 +202,7 @@
                         </div>
                         <div class="dossier-health" data-away-health>
                             <div class="health-meta">
-                                <span class="eyebrow">GRIT / STAMINA</span>
+                                <span class="eyebrow stat-tag stat-health" data-stat-label="health">GRIT / HEALTH</span>
                                 <b class="health-val" data-away-hp-val>-- HP</b>
                             </div>
                             <div class="health-bar-track">
@@ -254,12 +254,12 @@
                         <div>
                             <p class="eyebrow">Your corner</p>
                             <h3 data-live-name></h3>
-                            <div class="live-hp"><span>HP</span><b data-live-hp></b></div>
+                            <div class="live-hp"><span class="stat-tag stat-health" data-stat-label="health">HP</span><b data-live-hp></b></div>
                             <meter class="live-meter" aria-label="Your fighter’s health" min="0" max="1" value="1"></meter>
                             <p class="live-stats">
-                                <span>Power <b data-live-power></b></span>
-                                <span>Guard <b data-live-guard></b></span>
-                                <span>Speed <b data-live-speed></b></span>
+                                <span class="stat-tag stat-power" data-stat-label="power">Power <b data-live-power></b></span>
+                                <span class="stat-tag stat-guard" data-stat-label="guard">Guard <b data-live-guard></b></span>
+                                <span class="stat-tag stat-speed" data-stat-label="speed">Speed <b data-live-speed></b></span>
                             </p>
                             <p class="live-fatigue" data-live-fatigue></p>
                         </div>
@@ -269,12 +269,12 @@
                         <div>
                             <p class="eyebrow">House champion</p>
                             <h3 data-live-name></h3>
-                            <div class="live-hp"><span>HP</span><b data-live-hp></b></div>
+                            <div class="live-hp"><span class="stat-tag stat-health" data-stat-label="health">HP</span><b data-live-hp></b></div>
                             <meter class="live-meter" aria-label="Pete’s health" min="0" max="1" value="1"></meter>
                             <p class="live-stats">
-                                <span>Power <b data-live-power></b></span>
-                                <span>Guard <b data-live-guard></b></span>
-                                <span>Speed <b data-live-speed></b></span>
+                                <span class="stat-tag stat-power" data-stat-label="power">Power <b data-live-power></b></span>
+                                <span class="stat-tag stat-guard" data-stat-label="guard">Guard <b data-live-guard></b></span>
+                                <span class="stat-tag stat-speed" data-stat-label="speed">Speed <b data-live-speed></b></span>
                             </p>
                             <p class="live-fatigue" data-live-fatigue></p>
                         </div>

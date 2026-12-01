@@ -74,3 +74,11 @@ test("getFighterAvatarUrl uses active Pete visualLook instead of hardcoded Pigeo
     assert.ok(url.includes("cast-iron pillar box"));
     assert.equal(/street pigeon/i.test(url), false);
 });
+
+test("uiIcon renders crisp inline SVG icons for every combat stat and move kind", async () => {
+    const { uiIcon } = await import("../src/offline-art.js");
+    for (const kind of ["power", "strike", "speed", "feint", "guard", "brace", "health", "trick", "strength", "weakness", "quirk", "look", "edge"]) {
+        const svg = uiIcon(kind);
+        assert.ok(svg.startsWith("<svg ") && svg.includes('viewBox="0 0 16 16"'), `expected crisp SVG for ${kind}`);
+    }
+});

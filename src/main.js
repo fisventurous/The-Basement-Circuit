@@ -15,7 +15,7 @@ import {
 import { connectPollinations, disconnectPollinations, getAccessToken, takeDraft } from "./auth.js?v=circuit6";
 import { forgeFighter, loadFighterAvatar, generateCustomBill, generateCustomEdges } from "./pollinations.js?v=circuit18";
 import { isSoundEnabled, toggleSound, playBell, playHit, playExploit, playMiss, playWin, playLoss } from "./audio.js?v=circuit6";
-import { unknowns, petes, venues, unknownPortrait, petePortrait, venueScenery } from "./offline-art.js?v=circuit13";
+import { unknowns, petes, venues, unknownPortrait, petePortrait, venueScenery, uiIcon } from "./offline-art.js?v=circuit14";
 import { encodeBillTape, decodeTape } from "./tape.js?v=circuit1";
 
 const $ = (selector) => document.querySelector(selector);
@@ -465,7 +465,8 @@ function resetDraft() {
     selectedEdgeId = activeBill.edges[0].id;
     seriesBill = null;
     seriesEdgeId = selectedEdgeId;
-    renderOpeningArtwork();
+    injectStatLabelIcons();
+renderOpeningArtwork();
     renderFightBill();
     if (boutStripLeft) boutStripLeft.textContent = "TONIGHT’S MAIN EVENT";
     if (boutStripRight) {
@@ -528,14 +529,18 @@ connectButton.addEventListener("click", async () => {
 
 function makeTrait(label, value) {
     const card = document.createElement("div");
+    const head = document.createElement("div");
     const icon = document.createElement("span");
     const name = document.createElement("span");
     const trait = document.createElement("b");
-    card.className = `trait-card trait-${label.toLowerCase()}`;
+    const kindKey = label.toLowerCase();
+    card.className = `trait-card trait-${kindKey}`;
+    head.className = "trait-head";
     icon.className = "trait-icon";
     icon.setAttribute("aria-hidden", "true");
-    icon.textContent = ({ Strength: "✦", Weakness: "◌", Quirk: "✳", Power: "◆", Speed: "↗", Guard: "⬡", Look: "◉" })[label] ?? "·";
+    icon.innerHTML = uiIcon(kindKey);
     name.textContent = label;
+    head.append(icon, name);
     if (["Power", "Speed", "Guard"].includes(label)) {
         const num = Math.max(1, Math.min(8, Math.round(Number(value)) || 1));
         const pips = Array.from({ length: 8 }, (_, i) => `<i class="${i < num ? "pip-on" : "pip-off"}"></i>`).join("");
@@ -544,8 +549,35 @@ function makeTrait(label, value) {
     } else {
         trait.textContent = value;
     }
-    card.append(icon, name, trait);
+    card.append(head, trait);
     return card;
+}
+
+function renderMoveChips(container, moves = []) {
+    if (!container) return;
+    container.replaceChildren(...moves.map((move) => {
+        const chip = document.createElement("span");
+        const kind = ["strike", "feint", "trick", "brace"].includes(move?.kind) ? move.kind : "strike";
+        const icon = document.createElement("span");
+        const label = document.createElement("span");
+        const badge = document.createElement("small");
+        chip.className = "move-chip";
+        chip.dataset.kind = kind;
+        icon.innerHTML = uiIcon(kind);
+        label.textContent = move.name.toLocaleLowerCase("en-GB").replace(/\b\p{L}/gu, (letter) => letter.toLocaleUpperCase("en-GB"));
+        badge.textContent = kind.toUpperCase();
+        chip.append(icon.firstElementChild, label, badge);
+        return chip;
+    }));
+}
+
+function injectStatLabelIcons() {
+    for (const el of document.querySelectorAll("[data-stat-label]")) {
+        const kind = el.dataset.statLabel;
+        if (!el.querySelector(".ui-icon")) {
+            el.insertAdjacentHTML("afterbegin", uiIcon(kind));
+        }
+    }
 }
 
 function fighterStyle(line, look = "") {
@@ -702,14 +734,7 @@ function renderChallengerCard() {
         );
         if (challenger.look) challengerTraits.append(makeTrait("Look", challenger.look));
     }
-    if (challengerMoves) {
-        challengerMoves.replaceChildren(...(challenger.moves ?? []).map((move) => {
-            const chip = document.createElement("span");
-            chip.className = "move-chip";
-            chip.textContent = move.name.toLocaleLowerCase("en-GB").replace(/\b\p{L}/gu, (letter) => letter.toLocaleUpperCase("en-GB"));
-            return chip;
-        }));
-    }
+    renderMoveChips(challengerMoves, challenger.moves);
     const drawing = document.createElement("template");
     drawing.innerHTML = petePortrait(artwork.pete, challenger.silhouette || challenger.kit || "pigeon");
     const portrait = drawing.content.firstElementChild;
@@ -763,13 +788,7 @@ function showDossier(line, fighter, fromPollinations) {
         makeTrait("Guard", String(fighter.stats.guard)),
     );
     if (fighter.look) traits.append(makeTrait("Look", fighter.look));
-    const moves = $("[data-fighter-moves]");
-    moves.replaceChildren(...(fighter.moves ?? []).map((move) => {
-        const chip = document.createElement("span");
-        chip.className = "move-chip";
-        chip.textContent = move.name.toLocaleLowerCase("en-GB").replace(/\b\p{L}/gu, (letter) => letter.toLocaleUpperCase("en-GB"));
-        return chip;
-    }));
+    renderMoveChips($("[data-fighter-moves]"), fighter.moves);
     renderContenderPortrait();
     const { challenger, portrait } = renderChallengerCard();
     releasePortrait(awayAvatar);
@@ -826,23 +845,23 @@ function makeRoundEntry(event) {
 
     if (event.edgeEvent) {
         item.className += "round-hit hit-exploit";
-        mark.textContent = "★";
+        mark.innerHTML = uiIcon("edge");
         damage.textContent = event.damage > 0 ? `-${event.damage} ${awayLabel}` : "EDGE";
     } else if (event.damage === 0) {
         item.className += "round-miss hit-miss";
-        mark.textContent = "↝";
-        damage.textContent = "0 damage";
+        mark.innerHTML = event.moveKind === "brace" ? uiIcon("brace") : "↝";
+        damage.textContent = event.braceHeal > 0 ? `+${event.braceHeal} HP` : event.moveKind === "brace" ? "BLOCK" : "0 damage";
     } else if (event.counter) {
         item.className += "round-hit hit-exploit";
-        mark.textContent = "★";
+        mark.innerHTML = uiIcon(event.moveKind || "trick");
         damage.textContent = `-${event.damage} ${awayLabel} (READ)`;
     } else if (event.isHome) {
         item.className += "round-hit hit-dealt";
-        mark.textContent = "✦";
+        mark.innerHTML = uiIcon(event.moveKind || "strike");
         damage.textContent = `-${event.damage} ${awayLabel}`;
     } else {
         item.className += "round-hit hit-taken";
-        mark.textContent = "▼";
+        mark.innerHTML = uiIcon(event.moveKind || "strike");
         damage.textContent = `-${event.damage} YOU`;
     }
 
@@ -869,14 +888,23 @@ async function callFromBillCorner(round, read, fighter, activeEdgeObj, canUseEdg
     for (const button of cornerBreak.querySelectorAll("[data-call]")) {
         const call = button.dataset.call;
         button.hidden = !options.includes(call);
+        delete button.dataset.kind;
         if (moveKeys.includes(call)) {
             const idx = Number(call.slice(-1));
             const move = fighter.moves[idx] || fighter.moves[0];
+            const kind = ["strike", "feint", "trick", "brace"].includes(move.kind) ? move.kind : "strike";
+            button.dataset.kind = kind;
             button.querySelector("b").textContent = move.name;
-            button.querySelector("span").textContent = move.kind.toUpperCase();
+            const role = button.querySelector("span");
+            role.className = "role-badge";
+            role.textContent = ` ${kind.toUpperCase()}`;
+            role.insertAdjacentHTML("afterbegin", uiIcon(kind));
         } else if (call === "edge" && activeEdgeObj) {
             button.querySelector("b").textContent = activeEdgeObj.name;
-            button.querySelector("span").textContent = "EDGE · COUNTS AS TURN";
+            const role = button.querySelector("span");
+            role.className = "role-badge";
+            role.textContent = " EDGE · COUNTS AS TURN";
+            role.insertAdjacentHTML("afterbegin", uiIcon("edge"));
         }
     }
     cornerHeading.textContent = `Corner call · Before round ${round}`;
@@ -1490,6 +1518,7 @@ zoomDialog?.addEventListener("click", (event) => {
 
 $("[data-action='clear-tape']")?.addEventListener("click", () => clearTape());
 
+injectStatLabelIcons();
 renderOpeningArtwork();
 renderFightBill();
 randomizeTaglines(false);

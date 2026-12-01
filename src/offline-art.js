@@ -181,6 +181,32 @@ export const venues = [
     { name: "The Loading Bay", id: "bay", accent: "#a4bacc", wall: "#30364b", floor: "#353042", marks: '<path d="M135 126V19h180v107M145 30h160M145 44h160M145 58h160M145 72h160M145 86h160m-160 14h160M83 71h30v45H83zm254 0h30v45h-30z"/>' },
 ];
 
+const UI_ICONS = {
+    power: '<path fill="currentColor" fill-opacity=".18" d="M3 6.5A2.5 2.5 0 0 1 5.5 4H10a3 3 0 0 1 3 3v2.2a3.3 3.3 0 0 1-3.3 3.3H6.2A3.2 3.2 0 0 1 3 9.3z"/><path d="M5.5 4H10a3 3 0 0 1 3 3v2.2a3.3 3.3 0 0 1-3.3 3.3H6.2A3.2 3.2 0 0 1 3 9.3V6.5A2.5 2.5 0 0 1 5.5 4Zm0 3.2h4.2M6 12.5v1.5h4v-1.5"/>',
+    speed: '<path fill="currentColor" fill-opacity=".18" d="M9.5 1.8 4 8.8h4.2l-1 5.4L12.5 7.2H8.3z"/><path d="M9.5 1.8 4 8.8h4.2l-1 5.4L12.5 7.2H8.3z"/>',
+    guard: '<path fill="currentColor" fill-opacity=".18" d="M8 1.8 13.5 4v4c0 3.2-2.2 5.4-5.5 6.4C4.7 13.4 2.5 11.2 2.5 8V4z"/><path d="M8 1.8 13.5 4v4c0 3.2-2.2 5.4-5.5 6.4C4.7 13.4 2.5 11.2 2.5 8V4zM8 4.8v6.4"/>',
+    health: '<path fill="currentColor" fill-opacity=".18" d="M8 13.4S2.5 9.8 2.5 6.2A3 3 0 0 1 8 4.4a3 3 0 0 1 5.5 1.8C13.5 9.8 8 13.4 8 13.4Z"/><path d="M8 13.4S2.5 9.8 2.5 6.2A3 3 0 0 1 8 4.4a3 3 0 0 1 5.5 1.8C13.5 9.8 8 13.4 8 13.4ZM8 6.4v3.4M6.3 8.1h3.4"/>',
+    trick: '<path fill="currentColor" fill-opacity=".18" d="M8 1.8 9.8 6.2 14.2 8 9.8 9.8 8 14.2 6.2 9.8 1.8 8l4.4-1.8z"/><path d="M8 1.8 9.8 6.2 14.2 8 9.8 9.8 8 14.2 6.2 9.8 1.8 8l4.4-1.8z"/>',
+    strength: '<path d="M4.2 11.2 8 7.4l3.8 3.8M4.2 6.8 8 3l3.8 3.8"/>',
+    weakness: '<circle cx="8" cy="8" r="5.5"/><path d="m6 3.5 2.4 3L6.8 9l2.2 3.5"/>',
+    quirk: '<path d="M8 2.2v11.6M3 5.1l10 5.8M13 5.1 3 10.9"/>',
+    look: '<path d="M2 8s2.4-3.8 6-3.8S14 8 14 8s-2.4 3.8-6 3.8S2 8 2 8Z"/><circle cx="8" cy="8" r="1.7" fill="currentColor"/>',
+    edge: '<path fill="currentColor" fill-opacity=".18" d="M4.2 10.2a3.8 3.8 0 0 1 7.6 0l1 2H3.2z"/><path d="M8 2v1.2M4.2 10.2a3.8 3.8 0 0 1 7.6 0l1 2H3.2zM6.5 12.6a1.5 1.5 0 0 0 3 0"/>',
+};
+
+const ICON_ALIAS = {
+    strike: "power",
+    feint: "speed",
+    brace: "guard",
+    hp: "health",
+};
+
+export function uiIcon(kind = "power") {
+    const key = ICON_ALIAS[kind] || kind;
+    const paths = UI_ICONS[key] || UI_ICONS.power;
+    return `<svg class="ui-icon ui-icon-${key}" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision" aria-hidden="true">${paths}</svg>`;
+}
+
 export function venueScenery(venue) {
     return `<svg viewBox="0 0 450 200" preserveAspectRatio="none" aria-hidden="true">
         <g fill="none" stroke="currentColor" stroke-width="2" opacity=".23">${venue.marks}</g>

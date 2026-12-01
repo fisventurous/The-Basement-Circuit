@@ -13,7 +13,7 @@ import {
     validateContenderLine,
 } from "./engine.js?v=circuit13";
 import { connectPollinations, disconnectPollinations, getAccessToken, takeDraft } from "./auth.js?v=circuit6";
-import { forgeFighter, loadFighterAvatar, generateCustomBill, generateCustomEdges } from "./pollinations.js?v=circuit18";
+import { forgeFighter, loadFighterAvatar, generateCustomBill, generateCustomEdges } from "./pollinations.js?v=circuit19";
 import { isSoundEnabled, toggleSound, playBell, playHit, playExploit, playMiss, playWin, playLoss } from "./audio.js?v=circuit6";
 import { unknowns, petes, venues, unknownPortrait, petePortrait, venueScenery, uiIcon } from "./offline-art.js?v=circuit14";
 import { encodeBillTape, decodeTape } from "./tape.js?v=circuit1";

@@ -82,3 +82,50 @@ test("uiIcon renders crisp inline SVG icons for every combat stat and move kind"
         assert.ok(svg.startsWith("<svg ") && svg.includes('viewBox="0 0 16 16"'), `expected crisp SVG for ${kind}`);
     }
 });
+
+test("index.html and src contain zero em-dashes or en-dashes", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const root = path.resolve("C:/Users/LenVenTree-TUF/FisRepo/the-basement-circuit");
+    const files = ["index.html", ...fs.readdirSync(path.join(root, "src")).map((f) => path.join("src", f))];
+    for (const rel of files) {
+        const text = fs.readFileSync(path.join(root, rel), "utf8");
+        assert.equal(/[—–]/.test(text), false, `${rel} must not contain em-dashes or en-dashes`);
+    }
+});
+
+test("loadFighterAvatar falls back to backup image model on 422 for challengers and avoids double periods in prompt", async () => {
+    const { loadFighterAvatar } = await import("../src/pollinations.js");
+    const { IMAGE_MODEL, BACKUP_IMAGE_MODEL } = await import("../src/config.js");
+
+    const postbox = PETE_ROSTER.find((p) => p.id === "postbox");
+    const promptUrl = decodeURIComponent(getFighterAvatarUrl(postbox, true, IMAGE_MODEL, "42"));
+    assert.equal(promptUrl.includes(".."), false, "prompt must not contain double periods");
+
+    const origFetch = globalThis.fetch;
+    const calledModels = [];
+    globalThis.fetch = async (url) => {
+        const modelParam = new URL(url).searchParams.get("model");
+        calledModels.push(modelParam);
+        if (modelParam === IMAGE_MODEL) {
+            return new Response(JSON.stringify({ error: { code: "content_policy_violation" } }), { status: 422 });
+        }
+        return new Response(new Blob([new Uint8Array([137, 80, 78, 71])], { type: "image/png" }), {
+            status: 200,
+            headers: { "content-type": "image/png" },
+        });
+    };
+    try {
+        const peteRes = await loadFighterAvatar(postbox, true, "sk_test", "42");
+        assert.deepEqual(calledModels, [IMAGE_MODEL, BACKUP_IMAGE_MODEL]);
+        assert.ok(peteRes.url, "expected fallback image URL for challenger");
+        if (peteRes.url?.startsWith("blob:")) URL.revokeObjectURL(peteRes.url);
+
+        calledModels.length = 0;
+        const userRes = await loadFighterAvatar({ name: "User", look: "test" }, false, "sk_test", "");
+        assert.deepEqual(calledModels, [IMAGE_MODEL]);
+        assert.equal(userRes.url, undefined);
+    } finally {
+        globalThis.fetch = origFetch;
+    }
+});

@@ -369,12 +369,13 @@ function hashSeed(str = "") {
 
 export function getFighterAvatarUrl(fighter, isChallenger = false, model = IMAGE_MODEL, seriesSeed = "") {
     const seed = hashSeed((fighter.name || "") + (fighter.look || "") + (fighter.line || "") + seriesSeed);
+    const cleanLook = String(fighter.visualLook || fighter.look || "").replace(/[.!?\s]+$/u, "");
     const subject = isChallenger
-        ? `${fighter.name || "Cellar Pete"}, ${fighter.title || "house boxer"}. Show his distinctive kit and silhouette clearly: ${fighter.visualLook || fighter.look}. Waist-up fighting stance`
-        : fighter.look || fighter.name || "contender";
+        ? `${fighter.name || "Cellar Pete"}, ${fighter.title || "house boxer"}. Show his distinctive kit and silhouette clearly: ${cleanLook}. Waist-up retro boxing pose`
+        : cleanLook || fighter.name || "contender";
     const style = isChallenger
-        ? "bold ink linework, retro pulp comic style, gritty basement arena lighting, close-up character bust filling frame, edge-to-edge illustration, dark arena background"
-        : "hand-inked 1990s arcade RPG portrait, British pulp comic print, bold readable silhouette, chunky black contours, flat spot colours, halftone shadows and ink hatching, waist-up three-quarter fighting pose filling the square, dark cellar arena behind the fighter, keep the distinctive kit and props visible, no photorealism, no 3D render";
+        ? "bold ink linework, retro pulp comic style, moody cellar ring lighting, close-up character bust filling frame, edge-to-edge illustration, dark arena background"
+        : "hand-inked 1990s arcade RPG portrait, British pulp comic print, bold readable silhouette, chunky black contours, flat spot colours, halftone shadows and ink hatching, waist-up three-quarter boxing pose filling the square, dark cellar arena behind the fighter, keep the distinctive kit and props visible, no photorealism, no 3D render";
     const prompt = `Full-bleed graphic illustration portrait of ${subject}, ${style} --no text, no border, no frame, no card, no margin, no white border, no photo matte`;
     const encoded = encodeURIComponent(prompt);
     return `https://gen.pollinations.ai/image/${encoded}?model=${encodeURIComponent(model)}&width=512&height=512&seed=${seed}&nologo=true`;
@@ -404,6 +405,7 @@ export async function loadFighterAvatar(fighter, isChallenger, token, seriesSeed
             const code = typeof payload?.error?.code === "string" ? payload.error.code.toLowerCase() : "";
             const policyBlocked = response.status === 422 || ["content_blocked", "content_policy_violation"].includes(code);
             if (policyBlocked) attempt.problem = "moderation";
+            if (policyBlocked && isChallenger) continue;
             if (policyBlocked || response.status < 500) break;
         } catch {
             const problem = signal.aborted ? "timeout" : "network";

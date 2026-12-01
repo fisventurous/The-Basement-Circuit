@@ -402,6 +402,279 @@ const CORNER_RUMOURS = [
     },
 ];
 
+const PETE_ROSTER = [
+    {
+        id: "pigeon",
+        name: "Pigeon Pete",
+        title: "Alleyway Featherweight",
+        silhouette: "pigeon",
+        visualLook: "a scarred street-pigeon boxer in green track shorts with taped wing knuckles and yellow eyes",
+        habit: "Darts in fast early, then gets rattled when crowded past round three.",
+        stats: { power: 5, speed: 6, guard: 4 },
+        moves: [
+            { name: "Wing hook", kind: "strike" },
+            { name: "Gutter feint", kind: "feint" },
+            { name: "Feather tuck", kind: "brace" },
+        ],
+        behaviour: { early: "speed", late: "rattled" },
+    },
+    {
+        id: "prawn",
+        name: "Prawn Pete",
+        title: "Dockside Crustacean",
+        silhouette: "prawn",
+        visualLook: "an upright dockyard prawn pugilist in a waxed apron with thick shell-plated boxing mitts",
+        habit: "Hides behind heavy shell wraps early, then snaps wild claws once dented.",
+        stats: { power: 5, speed: 4, guard: 6 },
+        moves: [
+            { name: "Claw snap", kind: "strike" },
+            { name: "Brine flick", kind: "trick" },
+            { name: "Carapace shell", kind: "brace" },
+        ],
+        behaviour: { early: "shell", late: "wild" },
+    },
+    {
+        id: "postbox",
+        name: "Postbox Pete",
+        title: "Cast-Iron Pillar",
+        silhouette: "postbox",
+        visualLook: "a dented red British cast-iron pillar box in canvas shorts with brass-rimmed eye slits and oxblood gloves",
+        habit: "Plants heavy iron feet behind a high guard; loses balance against feints.",
+        stats: { power: 6, speed: 2, guard: 7 },
+        moves: [
+            { name: "Parcel slam", kind: "strike" },
+            { name: "First-class trap", kind: "trick" },
+            { name: "Iron slot guard", kind: "brace" },
+        ],
+        behaviour: { early: "shell", late: "heavy" },
+    },
+    {
+        id: "boiler",
+        name: "Boiler-Suit Pete",
+        title: "Cellar Stoker",
+        silhouette: "boiler",
+        visualLook: "a soot-streaked furnace stoker wearing a brass diving-style boiler hood, greasy overalls and wrench-taped gloves",
+        habit: "Swings wrench-heavy hooks early, then fades fast once his steam runs thin.",
+        stats: { power: 7, speed: 4, guard: 4 },
+        moves: [
+            { name: "Stoker haymaker", kind: "strike" },
+            { name: "Cinder puff", kind: "trick" },
+            { name: "Valve duck", kind: "brace" },
+        ],
+        behaviour: { early: "heavy", late: "gassed" },
+    },
+    {
+        id: "turnstile",
+        name: "Turnstile Pete",
+        title: "Brass Gatekeeper",
+        silhouette: "turnstile",
+        visualLook: "a grim station gatekeeper with a brass turnstile bar across his chest, ticket punch gloves and a flat cap",
+        habit: "Reads straight punches and counters cleanly; hates messy corner tricks.",
+        stats: { power: 4, speed: 6, guard: 5 },
+        moves: [
+            { name: "Ticket punch", kind: "strike" },
+            { name: "Gate step", kind: "feint" },
+            { name: "Brass bar block", kind: "brace" },
+        ],
+        behaviour: { early: "counter", late: "counter" },
+    },
+    {
+        id: "kettledrum",
+        name: "Kettle-Drum Pete",
+        title: "Tin-Hat Rattler",
+        silhouette: "kettledrum",
+        visualLook: "a barrel-chested brass-band bruiser wearing a copper kettledrum belt, tin helmet and felt-padded mallets",
+        habit: "Drums erratic tempo shifts and hits harder the more bruises he collects.",
+        stats: { power: 6, speed: 5, guard: 4 },
+        moves: [
+            { name: "Mallet roll", kind: "strike" },
+            { name: "Off-beat skip", kind: "feint" },
+            { name: "Copper rim", kind: "brace" },
+        ],
+        behaviour: { early: "erratic", late: "wild" },
+    },
+];
+
+const RING_RULES = [
+    {
+        id: "boiler-steam",
+        venueId: "boiler",
+        effectId: "steam_vent",
+        title: "Rising Steam",
+        description: "Speed drops an extra point from round 4; heavy strikes deal 15% more damage.",
+    },
+    {
+        id: "boiler-pressure",
+        venueId: "boiler",
+        effectId: "boiler_pressure",
+        title: "Boiler Pressure",
+        description: "Early blows build head of steam: landing hits in rounds 1 to 2 boosts round 3 damage by 20%.",
+    },
+    {
+        id: "arch-echo",
+        venueId: "arch",
+        effectId: "echo_vault",
+        title: "Echoing Vault",
+        description: "Feints land 15% easier and rattle the target’s footing on the next exchange.",
+    },
+    {
+        id: "arch-draft",
+        venueId: "arch",
+        effectId: "arch_ambush",
+        title: "Drafty Arch",
+        description: "Whoever swings first each round gains +10% accuracy and +15% critical chance.",
+    },
+    {
+        id: "lock-planks",
+        venueId: "lock",
+        effectId: "slick_planks",
+        title: "Slick Planks",
+        description: "Missing a strike leaves your guard open, adding 20% to the next incoming hit.",
+    },
+    {
+        id: "lock-current",
+        venueId: "lock",
+        effectId: "lock_current",
+        title: "Canal Sway",
+        description: "Tricks and feints hit 20% harder; standing still to brace costs 1 speed next round.",
+    },
+    {
+        id: "print-ink",
+        venueId: "print",
+        effectId: "wet_ink",
+        title: "Wet Ink",
+        description: "Critical hits stain the defender, adding 15% damage taken on the following round.",
+    },
+    {
+        id: "print-jam",
+        venueId: "print",
+        effectId: "press_jam",
+        title: "Type-Case Jam",
+        description: "Switching move kinds back-to-back grants +15% damage on the second swing.",
+    },
+    {
+        id: "bay-ropes",
+        venueId: "bay",
+        effectId: "tight_ropes",
+        title: "Tight Ropes",
+        description: "Bracing rebounds cleanly, restoring 3 HP on every guarded round.",
+    },
+    {
+        id: "bay-crate",
+        venueId: "bay",
+        effectId: "bay_crate",
+        title: "Crate Corners",
+        description: "Once rounds 5 to 7 hit the pocket, strikes and tricks deal 20% extra damage.",
+    },
+];
+
+const CORNER_EDGES = [
+    {
+        id: "flask",
+        name: "Cutman’s Flask",
+        kind: "active",
+        summary: "Corner call (1/series): recover 18 HP and shake off 1 point of speed fatigue.",
+    },
+    {
+        id: "taunt",
+        name: "Bucket Rattle",
+        kind: "active",
+        summary: "Corner call (1/series): break Pete’s guard and goad him into a reckless swing.",
+    },
+    {
+        id: "bellringer",
+        name: "Corner Bell",
+        kind: "active",
+        summary: "Corner call (1/series): snap Pete off-balance for 6 stun damage and +3 speed next round.",
+    },
+    {
+        id: "wraps",
+        name: "Lead-Taped Wraps",
+        kind: "passive",
+        summary: "Strikes deal 20% more damage in rounds 1 to 3; -1 starting speed.",
+    },
+    {
+        id: "footwork",
+        name: "Alley Shuffle",
+        kind: "passive",
+        summary: "Feints gain +15% accuracy and blunt Pete’s counter accuracy.",
+    },
+    {
+        id: "sponge",
+        name: "Cold Sponge",
+        kind: "passive",
+        summary: "Brace absorbs 65% of incoming damage instead of 45%.",
+    },
+    {
+        id: "grit",
+        name: "Second Wind",
+        kind: "passive",
+        summary: "Below 35% HP, all moves gain +15% accuracy and +15% critical chance.",
+    },
+    {
+        id: "rosin",
+        name: "Rosin Bucket",
+        kind: "passive",
+        summary: "Your first strike each round gains +15% accuracy and ignores slick-plank slips.",
+    },
+];
+
+function drawCornerEdges(seed = 1) {
+    const draw = randomFrom(Number(seed) >>> 0);
+    const pool = [...CORNER_EDGES];
+    for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(draw() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    return pool.slice(0, 3);
+}
+
+function buildFightBill(venueId = "boiler", peteIndexOrCustom = 0, seed = 1) {
+    const draw = randomFrom(hash(`${venueId}|${seed}`));
+    const venueRules = RING_RULES.filter((rule) => rule.venueId === venueId);
+    const rulePool = venueRules.length ? venueRules : RING_RULES;
+    const rule = rulePool[Math.floor(draw() * rulePool.length)];
+    const pete = typeof peteIndexOrCustom === "object" && peteIndexOrCustom
+        ? peteIndexOrCustom
+        : PETE_ROSTER[((Number(peteIndexOrCustom) || 0) % PETE_ROSTER.length + PETE_ROSTER.length) % PETE_ROSTER.length];
+    return {
+        seed: Number(seed) >>> 0,
+        venueId,
+        pete,
+        rule,
+        edges: drawCornerEdges(hash(`${venueId}|${pete.id}|${seed}`)),
+    };
+}
+
+function makeChallengerFromBill(bill, boutIndex = 0, adaptation = null) {
+    const pete = bill?.pete || PETE_ROSTER[0];
+    const baseStats = { ...pete.stats };
+    if (adaptation?.statDelta) {
+        for (const [stat, delta] of Object.entries(adaptation.statDelta)) {
+            if (typeof baseStats[stat] === "number") baseStats[stat] = clamp(baseStats[stat] + delta, 1, 8);
+        }
+    }
+    const seedNum = hash(`${bill?.seed || 1}|${pete.id}|${boutIndex}`);
+    const maxHp = 52 + baseStats.guard * 4 + (seedNum % 8) + 4;
+    return {
+        name: pete.name,
+        title: pete.title,
+        silhouette: pete.silhouette || "pigeon",
+        visualLook: pete.visualLook,
+        habit: pete.habit,
+        line: pete.title,
+        look: pete.visualLook,
+        strength: pete.habit,
+        weakness: adaptation?.summary || "Settling into the first bell.",
+        quirk: boutIndex === 2 ? "Championship form · leaves nothing in the corner." : pete.habit,
+        stats: baseStats,
+        moves: pete.moves.map((move) => ({ ...move })),
+        behaviour: pete.behaviour || { early: "speed", late: "wild" },
+        maxHp,
+        hp: maxHp,
+    };
+}
+
 const houseStyles = [
     {
         kit: "canal", title: "Canal Lock Pete", power: 7, speed: 3, guard: 5,
@@ -557,7 +830,7 @@ function fighterLean(line) {
     return signals.find(([pattern]) => pattern.test(line))?.[1] ?? "speed";
 }
 
-function makeFighter(line, rumour = CORNER_RUMOURS[0]) {
+function makeFighter(line, rumour = null) {
     const lean = fighterLean(line);
     const stats = { power: 5, speed: 5, guard: 5 };
     stats[lean] += 2;
@@ -568,9 +841,12 @@ function makeFighter(line, rumour = CORNER_RUMOURS[0]) {
     const weakness = /\b(only|unless|afraid|scared|hates?|cannot|can't)\b/i.test(line) ? "A very specific problem" : "A short attention span";
     const strength = hasExploit ? (rumour.strength ?? "Spotted the flaw") : ({ power: "Heavy hands", speed: "Too quick to pin", guard: "A walking wall" })[lean];
     const quirk = /\b(polite|sorry|apolog|retired|haunted|tiny|very)\b/i.test(line) ? "A strange little habit" : "Hears the crowd";
-    const moves = hasExploit
-        ? rumour.moves
-        : [{ name: "Body shot", kind: "strike" }, { name: "Dust-cloud feint", kind: "feint" }, { name: "Tuck and roll", kind: "brace" }];
+    const leanMoves = {
+        power: [{ name: "Cellar haymaker", kind: "strike" }, { name: "Shoulder feint", kind: "feint" }, { name: "Heavy shell", kind: "brace" }],
+        speed: [{ name: "Snapping jab", kind: "strike" }, { name: "Step-around trick", kind: "trick" }, { name: "Slip and tuck", kind: "brace" }],
+        guard: [{ name: "Counter hook", kind: "strike" }, { name: "Rope bait", kind: "feint" }, { name: "Iron elbow wall", kind: "brace" }],
+    };
+    const moves = hasExploit ? rumour.moves : leanMoves[lean];
     const seedNum = hash(`${line}|${rumour?.id || "home"}`);
     const staminaRoll = (seedNum % 11) + 2;
     const maxHp = 48 + stats.guard * 4 + staminaRoll;
@@ -934,4 +1210,19 @@ function validateContenderLine(line) {
     return { ok: true };
 }
 
-export { CORNER_RUMOURS, PETE_TAGLINES, HOME_TAGLINES, makeFighter, makeChallenger, restoreFighter, simulateFight, validateContenderLine };
+export {
+    CORNER_RUMOURS,
+    PETE_ROSTER,
+    RING_RULES,
+    CORNER_EDGES,
+    PETE_TAGLINES,
+    HOME_TAGLINES,
+    drawCornerEdges,
+    buildFightBill,
+    makeChallengerFromBill,
+    makeFighter,
+    makeChallenger,
+    restoreFighter,
+    simulateFight,
+    validateContenderLine,
+};

@@ -1,4 +1,4 @@
-import { APP_KEY, TEXT_MODEL, IMAGE_MODEL, BACKUP_IMAGE_MODEL } from "./config.js";
+import { APP_KEY, TEXT_MODEL, IMAGE_MODEL, BACKUP_IMAGE_MODEL } from "./config.js?v=circuit7";
 
 const TOKEN_KEY = "basement-circuit:access-token";
 const DRAFT_KEY = "basement-circuit:draft";

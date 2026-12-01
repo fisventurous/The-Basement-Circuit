@@ -1,4 +1,4 @@
-import { TEXT_MODEL, IMAGE_MODEL, BACKUP_IMAGE_MODEL } from "./config.js";
+import { TEXT_MODEL, IMAGE_MODEL, BACKUP_IMAGE_MODEL } from "./config.js?v=circuit7";
 import { PETE_ROSTER, RING_RULES, CORNER_EDGES, drawCornerEdges } from "./engine.js";
 
 async function readBillingError(response) {

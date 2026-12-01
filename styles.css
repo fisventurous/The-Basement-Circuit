@@ -188,7 +188,7 @@ main {
     background: var(--acid);
 }
 
-#scout-corner { scroll-margin-top: 12px; }
+#fight-bill { scroll-margin-top: 12px; }
 
 .series-ticket {
     --brass: #e3bb7a;
@@ -687,7 +687,7 @@ main {
 
 .ringside {
     display: grid;
-    grid-template-columns: minmax(250px, .74fr) minmax(0, 1.7fr);
+    grid-template-columns: minmax(280px, .92fr) minmax(0, 1.55fr);
     grid-template-rows: auto auto;
     grid-template-areas:
         "scout form"
@@ -846,6 +846,122 @@ main {
     cursor: not-allowed;
     transform: none;
     box-shadow: none;
+}
+
+.fight-bill {
+    display: grid;
+    gap: 14px;
+}
+
+.bill-block {
+    padding-top: 10px;
+    border-top: 1px dashed #b9a4bf;
+}
+
+.bill-label {
+    display: block;
+    color: #5c4663;
+    font: 800 10px/1.2 Arial, sans-serif;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+}
+
+.bill-pete {
+    margin: 4px 0 4px;
+    color: #1f1424;
+    font: 700 22px/1.2 Georgia, serif;
+}
+
+.bill-habit,
+.bill-rule-desc,
+.bill-edge-summary {
+    margin: 0;
+    color: #3a2a40;
+    font: 500 13.5px/1.45 Georgia, serif;
+}
+
+.bill-rule-title {
+    display: block;
+    margin: 4px 0 3px;
+    color: #1f1424;
+    font: 700 15px/1.25 Georgia, serif;
+}
+
+.bill-edges-wrap {
+    padding-top: 10px;
+    border-top: 1px dashed #b9a4bf;
+    display: grid;
+    gap: 8px;
+}
+
+.bill-edges-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.bill-edge-kind {
+    padding: 2px 6px;
+    background: #d7c5dc;
+    color: #2b2231;
+    border-radius: 3px;
+    font: 800 9.5px/1.2 Arial, sans-serif;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.edge-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.edge-chip {
+    min-height: 36px;
+    padding: 6px 10px;
+    background: #f6efe6;
+    color: #2b2231;
+    border: 1px solid #a891af;
+    border-radius: 4px;
+    font: 700 12px/1.2 Arial, sans-serif;
+    cursor: pointer;
+    transition: transform .12s ease, background .12s ease, border-color .12s ease;
+}
+
+.edge-chip:hover:not(:disabled) {
+    transform: translateY(-1px);
+    border-color: var(--ink);
+}
+
+.edge-chip[aria-checked="true"] {
+    background: var(--ink);
+    color: var(--acid);
+    border-color: var(--ink);
+    box-shadow: 2px 2px 0 #ba2e22;
+}
+
+.edge-chip:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.bill-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding-top: 4px;
+}
+
+.between-edges {
+    margin-top: 14px;
+    padding: 12px 14px;
+    background: #e7dce9;
+    border: 1px solid #c5b3ca;
+    border-radius: 6px;
+    display: grid;
+    gap: 8px;
 }
 
 .scout-answer {
@@ -1859,12 +1975,36 @@ main {
     background: var(--paper);
 }
 
+.corner-head-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 4px;
+}
+
 .corner-advice h3 {
-    margin: 0 0 4px;
+    margin: 0;
     color: var(--red);
     font: 800 .73rem/1.3 Arial, sans-serif;
     letter-spacing: .07em;
     text-transform: uppercase;
+}
+
+.corner-mood {
+    padding: 2px 7px;
+    background: #2b2231;
+    color: var(--acid);
+    border-radius: 3px;
+    font: 800 10px/1.2 Arial, sans-serif;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+}
+
+.tactic-options [data-call="edge"] {
+    border-inline-start: 3px solid var(--red);
+    background: #f3eadc;
 }
 
 .corner-advice p {
@@ -2751,6 +2891,10 @@ main {
         max-width: 520px;
         font-size: 21px;
         margin: 16px 0 14px;
+    }
+
+    .bill-actions {
+        grid-template-columns: 1fr;
     }
 
     .form-status {

@@ -4,20 +4,21 @@
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="theme-color" content="#171715" />
-        <meta name="description" content="Scout Pigeon Pete’s weakness, create a fighter and challenge him for the Odd Belt in a three-bout series." />
+        <meta name="description" content="Check tonight’s Fight Bill, ink a one-line contender and challenge the Basement Petes across three tactical bouts." />
         <title>The Basement Circuit</title>
         <link rel="icon" href="pete-mark.svg" type="image/svg+xml" />
         <link rel="preconnect" href="https://gen.pollinations.ai" />
         <link rel="dns-prefetch" href="https://gen.pollinations.ai" />
-        <link rel="stylesheet" href="styles.css?v=circuit20" />
-        <link rel="modulepreload" href="src/main.js?v=circuit18" />
-        <link rel="modulepreload" href="src/engine.js?v=circuit12" />
+        <link rel="stylesheet" href="styles.css?v=circuit21" />
+        <link rel="modulepreload" href="src/main.js?v=circuit19" />
+        <link rel="modulepreload" href="src/engine.js?v=circuit13" />
         <link rel="modulepreload" href="src/auth.js?v=circuit6" />
-        <link rel="modulepreload" href="src/pollinations.js?v=circuit17" />
+        <link rel="modulepreload" href="src/pollinations.js?v=circuit18" />
         <link rel="modulepreload" href="src/config.js?v=circuit6" />
         <link rel="modulepreload" href="src/audio.js?v=circuit6" />
-        <link rel="modulepreload" href="src/offline-art.js?v=circuit12" />
-        <script type="module" src="src/main.js?v=circuit18"></script>
+        <link rel="modulepreload" href="src/offline-art.js?v=circuit13" />
+        <link rel="modulepreload" href="src/tape.js?v=circuit1" />
+        <script type="module" src="src/main.js?v=circuit19"></script>
     </head>
     <body>
         <header class="masthead">
@@ -36,9 +37,9 @@
         <main id="top">
             <section class="intro" aria-labelledby="page-title">
                 <div class="intro-copy">
-                    <h1 id="page-title">Challenge Pigeon Pete</h1>
-                    <p>Find out what rattles Pete. Use the clue to describe a fighter in one line, then take him on in three bouts.</p>
-                    <a class="scout-entry" href="#scout-corner">Go to the corner scout <span aria-hidden="true">↓</span></a>
+                    <h1 id="page-title" data-page-title>Challenge the Basement Petes</h1>
+                    <p>Check tonight’s Pete and ring rule, pick a corner edge, and write any contender in one line.</p>
+                    <a class="scout-entry" href="#fight-bill">Check tonight’s bill <span aria-hidden="true">↓</span></a>
                 </div>
                 <div class="series-ticket">
                     <div class="series-ticket-title">
@@ -71,10 +72,10 @@
                         <span class="stage-venue" data-stage-venue></span>
                     </div>
 
-                    <article class="corner corner-away" aria-label="Challenger, Pigeon Pete">
-                        <button type="button" class="fighter-art pigeon-art" data-stage-away-art aria-label="Inspect Pete’s portrait"></button>
+                    <article class="corner corner-away" aria-label="Tonight’s challenger">
+                        <button type="button" class="fighter-art pigeon-art" data-stage-away-art aria-label="Inspect challenger portrait"></button>
                         <div class="fighter-tagline"><span class="tagline-badge" data-away-look>LOCAL MENACE · EST. TUESDAY</span></div>
-                        <div class="corner-label"><span>THE CHALLENGER</span><b>PIGEON PETE</b></div>
+                        <div class="corner-label"><span>TONIGHT’S PETE</span><b data-stage-away-name>PIGEON PETE</b></div>
                     </article>
 
                     <div class="health-row" aria-hidden="true">
@@ -87,29 +88,45 @@
             </section>
 
             <section class="ringside" aria-label="Prepare your fighter">
-                <aside class="scout-card" id="scout-corner" tabindex="-1" aria-label="Corner scout">
+                <aside class="scout-card fight-bill" id="fight-bill" tabindex="-1" aria-label="Tonight’s fight bill">
                     <div class="scout-top">
-                        <span class="eyebrow">CORNER WHISPER</span>
+                        <span class="eyebrow">TONIGHT’S FIGHT BILL</span>
                         <div class="scout-meta">
-                            <span class="scout-count" data-scout-count>SCOUT 01 / 25</span>
-                            <button class="scout-cycle" type="button" data-action="cycle-scout" title="Hear another corner rumour" aria-label="Hear another corner rumour">↺</button>
+                            <span class="scout-count" data-bill-count>BILL 01 / 06</span>
+                            <button class="scout-cycle" type="button" data-action="cycle-bill" title="Switch tonight’s Pete" aria-label="Switch tonight’s Pete">↺</button>
                         </div>
                     </div>
-                    <p class="scout-question" data-scout-question>Pete’s been seen circling the chip shop. What’s he afraid of?</p>
-                    <div class="scout-actions">
-                        <button class="scout-button" type="button" data-action="scout"><span>ASK AROUND</span><b aria-hidden="true">↗</b></button>
-                        <button class="scout-bribe" type="button" data-action="bribe-scout" title="Bribe cellar informant for an unscripted AI tip"><span>✦ BRIBE INFORMANT</span><small>AI TIP</small></button>
+                    <div class="bill-block">
+                        <span class="bill-label">OPPONENT</span>
+                        <h2 class="bill-pete" data-bill-pete-name>Pigeon Pete</h2>
+                        <p class="bill-habit" data-bill-pete-habit></p>
                     </div>
-                    <p class="scout-answer" data-scout-answer aria-live="polite" hidden></p>
+                    <div class="bill-block bill-rule">
+                        <span class="bill-label">RING RULE · <b data-bill-rule-venue>CELLAR</b></span>
+                        <strong class="bill-rule-title" data-bill-rule-title></strong>
+                        <p class="bill-rule-desc" data-bill-rule-desc></p>
+                    </div>
+                    <div class="bill-edges-wrap">
+                        <div class="bill-edges-head">
+                            <span class="bill-label">CORNER EDGE</span>
+                            <small class="bill-edge-kind" data-bill-edge-kind></small>
+                        </div>
+                        <div class="edge-chips" data-bill-edges role="radiogroup" aria-label="Select corner edge"></div>
+                        <p class="bill-edge-summary" data-bill-edge-summary></p>
+                    </div>
+                    <div class="bill-actions">
+                        <button class="scout-bribe" type="button" data-action="roll-bill" title="Ask Pollinations to roll a new Pete and ring rule"><span>✦ ROLL NEW BILL</span><small>AI</small></button>
+                        <button class="scout-bribe bill-cutman" type="button" data-action="cutman-edges" title="Tailor two Corner Edges to your contender line"><span>✦ SLIP THE CUTMAN</span><small>AI</small></button>
+                    </div>
                     <div class="paper-edge" aria-hidden="true"></div>
                 </aside>
 
-                <p class="form-status" data-status aria-live="polite">A good line can beat a bad matchup.</p>
+                <p class="form-status" data-status aria-live="polite"></p>
 
                 <form class="fighter-form" data-fighter-form action="javascript:void(0);">
                     <label for="fighter-line"><span class="eyebrow">YOUR ONE-LINE CONTENDER</span><span class="character-count"><b data-count>0</b> / 80</span></label>
-                    <textarea id="fighter-line" name="fighter" maxlength="80" rows="2" placeholder="a boxing tortoise with a sleeve of crisps" required></textarea>
-                    <div class="form-bottom"><p>Any contender can enter. Connect Pollinations for the AI to riff on your line.</p><button class="fight-button" type="submit">Make the intro <span aria-hidden="true">↗</span></button></div>
+                    <textarea id="fighter-line" name="fighter" maxlength="80" rows="2" placeholder="a retired lighthouse keeper in lead sea boots" required></textarea>
+                    <div class="form-bottom"><p>Pure prompt — no hidden keywords. Connect Pollinations for bespoke AI cards.</p><button class="fight-button" type="submit">Make the intro <span aria-hidden="true">↗</span></button></div>
                 </form>
             </section>
 
@@ -198,8 +215,13 @@
                 </div>
 
 
+                <div class="between-edges" data-between-edges hidden>
+                    <span class="eyebrow">CORNER EDGE FOR NEXT BOUT</span>
+                    <div class="edge-chips" data-between-edge-chips role="radiogroup" aria-label="Swap corner edge between bouts"></div>
+                </div>
+
                 <div class="dossier-actions">
-                    <span class="form-status" data-fight-status>Local rules preview · no credit used.</span>
+                    <span class="form-status" data-fight-status></span>
                     <button class="fight-button" type="button" data-action="start-fight">Ring Bout 1 <span aria-hidden="true">↗</span></button>
                 </div>
             </section>
@@ -260,15 +282,22 @@
                 </div>
                 <section class="tactic-picker" data-corner-break aria-labelledby="corner-heading" hidden>
                     <div class="corner-advice">
-                        <h3 id="corner-heading" tabindex="-1"></h3>
+                        <div class="corner-head-row">
+                            <h3 id="corner-heading" tabindex="-1"></h3>
+                            <span class="corner-mood" data-corner-mood hidden></span>
+                        </div>
                         <p data-corner-read></p>
                     </div>
                     <div class="tactic-options" role="group" aria-label="Corner calls">
-                        <button type="button" data-call="push"><b>Push</b><span>Hit harder, take more damage</span></button>
-                        <button type="button" data-call="brace"><b>Block</b><span>Take less damage this round</span></button>
-                        <button type="button" data-call="gamble"><b>Gamble</b><span>Risk a weak hit for a big one</span></button>
-                        <button type="button" data-call="rumour"><b>Spring the rumour</b><span>One attempt per series</span></button>
-                        <button type="button" data-call="hold"><b>Keep boxing</b><span>Leave the distraction unused</span></button>
+                        <button type="button" data-call="move-0" hidden><b>Move 1</b><span>STRIKE</span></button>
+                        <button type="button" data-call="move-1" hidden><b>Move 2</b><span>FEINT</span></button>
+                        <button type="button" data-call="move-2" hidden><b>Move 3</b><span>BRACE</span></button>
+                        <button type="button" data-call="edge" hidden><b>Corner Edge</b><span>1/SERIES</span></button>
+                        <button type="button" data-call="push" hidden><b>Push</b><span>Hit harder, take more damage</span></button>
+                        <button type="button" data-call="brace" hidden><b>Block</b><span>Take less damage this round</span></button>
+                        <button type="button" data-call="gamble" hidden><b>Gamble</b><span>Risk a weak hit for a big one</span></button>
+                        <button type="button" data-call="rumour" hidden><b>Spring the rumour</b><span>One attempt per series</span></button>
+                        <button type="button" data-call="hold" hidden><b>Keep boxing</b><span>Leave the distraction unused</span></button>
                     </div>
                     <label class="reserve-distraction" data-reserve-distraction hidden>
                         <input type="checkbox" />
@@ -299,10 +328,10 @@
             <h2 id="how-title">How to play</h2>
             <p class="how-intro">Any kind of contender can enter. Your line is a starting point, not a character template.</p>
             <ol class="how-steps">
-                <li><span aria-hidden="true">01</span><p><b>Ask around.</b> Pete has specific tells and quirks. Put the counter in your description to turn his weakness against him.</p></li>
-                <li><span aria-hidden="true">02</span><p><b>Write one line.</b> Invent anyone you like. The AI inks vivid details and signed moves while keeping the spirit of your idea.</p></li>
-                <li><span aria-hidden="true">03</span><p><b>Three-bout ticket.</b> Pete brings a different style to each bout. Read his tell before round four, then Push, Block or Gamble. A prepared distraction gets one attempt per series. Use it now, ask for a riskier chance in round six, or keep it for a later bout.</p></li>
-                <li><span aria-hidden="true">04</span><p><b>Watch the tape.</b> Each bout runs up to seven rounds or a knockout. Share the link or check your scrapbook records.</p></li>
+                <li><span aria-hidden="true">01</span><p><b>Check the Fight Bill.</b> Cycle through six Basement Petes or roll an AI challenger, check tonight’s venue rule, and pick a Corner Edge.</p></li>
+                <li><span aria-hidden="true">02</span><p><b>Write one pure line.</b> Invent anyone you like without prop keywords. Connected play inks custom stats, three signed moves, and both series portraits.</p></li>
+                <li><span aria-hidden="true">03</span><p><b>Call three corners.</b> Before rounds 2, 4, and 6, read Pete’s live mood and throw one of your signed moves or spend an active Corner Edge.</p></li>
+                <li><span aria-hidden="true">04</span><p><b>Outlast the series.</b> Pete adapts across all three bouts. Swap unspent Corner Edges between bouts and share the tape.</p></li>
             </ol>
             <p class="how-footnote">Practice uses local rules. Connected play uses one text call for your fighter and inks one portrait per boxer for the series.</p>
             <button class="how-close" type="button" data-action="close-how">Back to the corner <span aria-hidden="true">↗</span></button>

@@ -1,21 +1,43 @@
 // Pollinations API Gateway: https://gen.pollinations.ai
-import { makeFighter, makeChallenger, restoreFighter, simulateFight, validateContenderLine, CORNER_RUMOURS, PETE_TAGLINES, HOME_TAGLINES } from "./engine.js?v=circuit12";
+import {
+    PETE_ROSTER,
+    PETE_TAGLINES,
+    HOME_TAGLINES,
+    buildFightBill,
+    makeChallengerFromBill,
+    deriveAdaptation,
+    simulateBillFight,
+    makeFighter,
+    makeChallenger,
+    simulateFight,
+    validateContenderLine,
+} from "./engine.js?v=circuit13";
 import { connectPollinations, disconnectPollinations, getAccessToken, takeDraft } from "./auth.js?v=circuit6";
-import { forgeFighter, loadFighterAvatar, generateCustomRumour } from "./pollinations.js?v=circuit17";
+import { forgeFighter, loadFighterAvatar, generateCustomBill, generateCustomEdges } from "./pollinations.js?v=circuit18";
 import { isSoundEnabled, toggleSound, playBell, playHit, playExploit, playMiss, playWin, playLoss } from "./audio.js?v=circuit6";
-import { unknowns, petes, venues, unknownPortrait, petePortrait, venueScenery } from "./offline-art.js?v=circuit12";
+import { unknowns, petes, venues, unknownPortrait, petePortrait, venueScenery } from "./offline-art.js?v=circuit13";
+import { encodeBillTape, decodeTape } from "./tape.js?v=circuit1";
 
 const $ = (selector) => document.querySelector(selector);
 const lineInput = $("#fighter-line");
 const count = $("[data-count]");
-const scoutCount = $("[data-scout-count]");
-const scoutQuestion = $("[data-scout-question]");
-const scoutAnswer = $("[data-scout-answer]");
-const scoutButton = $('[data-action="scout"]');
-const cycleScoutButton = $('[data-action="cycle-scout"]');
-const bribeButton = $('[data-action="bribe-scout"]');
+const billCount = $("[data-bill-count]");
+const billPeteName = $("[data-bill-pete-name]");
+const billPeteHabit = $("[data-bill-pete-habit]");
+const billRuleVenue = $("[data-bill-rule-venue]");
+const billRuleTitle = $("[data-bill-rule-title]");
+const billRuleDesc = $("[data-bill-rule-desc]");
+const billEdgesWrap = $("[data-bill-edges]");
+const billEdgeKind = $("[data-bill-edge-kind]");
+const billEdgeSummary = $("[data-bill-edge-summary]");
+const cycleBillButton = $('[data-action="cycle-bill"]');
+const rollBillButton = $('[data-action="roll-bill"]');
+const cutmanButton = $('[data-action="cutman-edges"]');
+const betweenEdgesWrap = $("[data-between-edges]");
+const betweenEdgeChips = $("[data-between-edge-chips]");
 const homeLookBadge = $("[data-home-look]");
 const awayLookBadge = $("[data-away-look]");
+const stageAwayName = $("[data-stage-away-name]");
 const form = $("[data-fighter-form]");
 const submitButton = form.querySelector("[type='submit']");
 const status = $("[data-status]");
@@ -42,6 +64,7 @@ const roundLog = $("[data-round-log]");
 const roundFeed = $("[data-round-feed]");
 const cornerBreak = $("[data-corner-break]");
 const cornerHeading = $("#corner-heading");
+const cornerMood = $("[data-corner-mood]");
 const reserveDistraction = $("[data-reserve-distraction]");
 const reserveInput = reserveDistraction.querySelector("input");
 const resultNavigation = $("[data-result-navigation]");
@@ -64,7 +87,6 @@ const awayHpBar = $("[data-away-hp-bar]");
 const zoomDialog = $("[data-zoom-dialog]");
 const zoomMedia = $("[data-zoom-media]");
 const zoomName = $("[data-zoom-name]");
-const zoomLine = $("[data-zoom-line]");
 const zoomTag = $("[data-zoom-tag]");
 const closeZoomButton = $("[data-action='close-zoom']");
 const homeAvatar = $("[data-home-avatar]");
@@ -76,7 +98,6 @@ const homeRingName = $(".corner-home .corner-label b");
 const ringScenery = $("[data-ring-scenery]");
 const stageVenue = $("[data-stage-venue]");
 const challengerName = $("[data-challenger-name]");
-const challengerLine = $("[data-challenger-line]");
 const challengerTraits = $("[data-challenger-traits]");
 const challengerMoves = $("[data-challenger-moves]");
 const seriesRecap = $("[data-series-recap]");
@@ -93,7 +114,7 @@ const liveCorners = Object.fromEntries(
             speed: panel.querySelector("[data-live-speed]"),
             fatigue: panel.querySelector("[data-live-fatigue]"),
         },
-    ])
+    ]),
 );
 const boutStripLeft = $("[data-bout-strip-left]");
 const boutStripRight = $("[data-bout-strip-right]");
@@ -106,24 +127,19 @@ const forgeHeading = $("[data-forge-heading]");
 const forgeStep = $("[data-forge-step]");
 const forgeMessages = [
     "Weighing the contender and testing the gloves…",
-    "Scouting the one-line description for quirks…",
-    "Signing three surprise moves with the promoter…",
-    "Setting the opening odds against Pigeon Pete…",
+    "Signing three moves with the promoter…",
+    "Setting the opening odds…",
 ];
 let forgeTimer = null;
+
 const MAX_BOUTS = 3;
 let boutNumber = 1;
 const seriesResults = [];
 let fightInProgress = false;
 let draftRequest = "";
-let tactic = "push";
 let currentLine = "";
 let currentFighter = null;
-let seriesRumour = null;
-let distractionSpent = false;
-let rematch = 0;
 let lastFightTape = null;
-let ticket = null;
 let petePortraitFighter = null;
 let cornerSketch = null;
 
@@ -151,6 +167,19 @@ function artworkIds(selection) {
     return Object.fromEntries(Object.entries(selection).map(([part, item]) => [part, item.id]));
 }
 
+function randomSeed32() {
+    return crypto.getRandomValues(new Uint32Array(1))[0];
+}
+
+let currentPeteIndex = Math.floor(Math.random() * PETE_ROSTER.length);
+let activeBill = buildFightBill(artwork.venue.id, currentPeteIndex, randomSeed32());
+let selectedEdgeId = activeBill.edges[0].id;
+let seriesBill = activeBill;
+let seriesEdgeId = selectedEdgeId;
+let edgeSpent = false;
+let adaptation = null;
+let legacyReplayState = null;
+
 function renderVenue() {
     const { id, name, accent, wall, floor } = artwork.venue;
     const stage = ringScenery.parentElement;
@@ -163,66 +192,79 @@ function renderVenue() {
     stageVenue.textContent = name;
 }
 
-function renderOpeningArtwork() {
+function renderOpeningArtwork(silhouette = activeBill.pete.silhouette) {
     renderVenue();
     homeRingName.textContent = artwork.unknown.name;
     homeMark.textContent = "";
     stageHomeArt.replaceChildren(homeMark);
     stageHomeArt.insertAdjacentHTML("beforeend", unknownPortrait(artwork.unknown));
-    stageAwayArt.innerHTML = petePortrait(artwork.pete);
+    stageAwayArt.innerHTML = petePortrait(artwork.pete, silhouette);
+    if (stageAwayName) stageAwayName.textContent = activeBill.pete.name.toUpperCase();
 }
 
-function pickInitialRumourIndex() {
-    let lastRumourId = null;
-    try {
-        lastRumourId = localStorage.getItem("basement-circuit:last-rumour");
-    } catch {}
-    const candidates = CORNER_RUMOURS.map((r, i) => ({ id: r.id, index: i }))
-        .filter((r) => r.id !== lastRumourId);
-    const pool = candidates.length > 0 ? candidates : CORNER_RUMOURS.map((r, i) => ({ id: r.id, index: i }));
-    const picked = pool[Math.floor(Math.random() * pool.length)];
-    try {
-        localStorage.setItem("basement-circuit:last-rumour", picked.id);
-    } catch {}
-    return picked.index;
+function renderEdgeButtons(container, edges, chosenId, disabled, onPick) {
+    container.replaceChildren(...edges.map((edge) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "edge-chip";
+        button.setAttribute("role", "radio");
+        button.setAttribute("aria-checked", String(edge.id === chosenId));
+        button.disabled = disabled;
+        button.textContent = edge.name;
+        button.title = edge.summary;
+        button.addEventListener("click", () => onPick(edge.id));
+        return button;
+    }));
 }
 
-let currentRumourIndex = pickInitialRumourIndex();
-
-function applyRumour(index) {
-    currentRumourIndex = (index + CORNER_RUMOURS.length) % CORNER_RUMOURS.length;
-    const rumour = CORNER_RUMOURS[currentRumourIndex];
-    if (scoutCount) {
-        scoutCount.textContent = rumour.scout || `SCOUT ${String(currentRumourIndex + 1).padStart(2, "0")} / ${String(CORNER_RUMOURS.length).padStart(2, "0")}`;
+function renderFightBill() {
+    const { pete, rule, edges } = activeBill;
+    const isCustom = pete.id.startsWith("ai-pete-");
+    if (billCount) {
+        billCount.textContent = isCustom
+            ? "✦ CUSTOM BILL"
+            : `BILL ${String(currentPeteIndex + 1).padStart(2, "0")} / ${String(PETE_ROSTER.length).padStart(2, "0")}`;
     }
-    if (scoutQuestion) scoutQuestion.textContent = rumour.question;
-    scoutAnswer.hidden = true;
-    scoutAnswer.textContent = "";
-    scoutButton.disabled = false;
-    scoutButton.querySelector("span").textContent = "ASK AROUND";
-    if (fightPanel && !fightPanel.hidden) {
-        renderChallengerCard(rumour);
+    if (billPeteName) billPeteName.textContent = pete.name;
+    if (billPeteHabit) billPeteHabit.textContent = pete.habit;
+    if (billRuleVenue) billRuleVenue.textContent = artwork.venue.name.toUpperCase();
+    if (billRuleTitle) billRuleTitle.textContent = rule.title;
+    if (billRuleDesc) billRuleDesc.textContent = rule.description;
+
+    const activeEdge = edges.find((edge) => edge.id === selectedEdgeId) || edges[0];
+    selectedEdgeId = activeEdge.id;
+    if (billEdgeKind) billEdgeKind.textContent = activeEdge.kind === "active" ? "1/SERIES CALL" : "PASSIVE";
+    if (billEdgeSummary) billEdgeSummary.textContent = activeEdge.summary;
+
+    const locked = Boolean(draftRequest || currentFighter);
+    renderEdgeButtons(billEdgesWrap, edges, selectedEdgeId, locked, (edgeId) => {
+        if (draftRequest || currentFighter) return;
+        selectedEdgeId = edgeId;
+        renderFightBill();
+    });
+    if (!currentFighter) {
+        if (stageAwayName) stageAwayName.textContent = pete.name.toUpperCase();
+        stageAwayArt.innerHTML = petePortrait(artwork.pete, pete.silhouette);
     }
     syncDraftControls();
 }
 
 function syncDraftControls() {
     const locked = Boolean(draftRequest || currentFighter);
-    cycleScoutButton.disabled = locked;
-    bribeButton.disabled = locked;
-    scoutButton.disabled = locked || !scoutAnswer.hidden;
+    cycleBillButton.disabled = locked;
+    rollBillButton.disabled = locked;
+    cutmanButton.disabled = locked || lineInput.value.trim().length < 3;
+    for (const chip of billEdgesWrap.querySelectorAll(".edge-chip")) chip.disabled = locked;
     submitButton.disabled = locked;
     lineInput.readOnly = draftRequest === "forge" || Boolean(currentFighter);
 }
 
 function randomizeTaglines(preserveHomeIfDossier = false) {
     if (awayLookBadge) {
-        const awayTag = PETE_TAGLINES[Math.floor(Math.random() * PETE_TAGLINES.length)];
-        awayLookBadge.textContent = awayTag;
+        awayLookBadge.textContent = PETE_TAGLINES[Math.floor(Math.random() * PETE_TAGLINES.length)];
     }
     if (homeLookBadge && (!preserveHomeIfDossier || !currentFighter)) {
-        const homeTag = HOME_TAGLINES[Math.floor(Math.random() * HOME_TAGLINES.length)];
-        homeLookBadge.textContent = homeTag;
+        homeLookBadge.textContent = HOME_TAGLINES[Math.floor(Math.random() * HOME_TAGLINES.length)];
     }
 }
 
@@ -234,70 +276,79 @@ if (draft) {
 
 lineInput.addEventListener("input", () => {
     count.textContent = String(lineInput.value.length);
-    if (status.classList.contains("is-scout-warning") && status.textContent !== "Get the word from the corner before you write your contender.") {
-        status.classList.remove("is-scout-warning");
-        status.textContent = "A good line can beat a bad matchup.";
-    }
+    status.textContent = "";
+    syncDraftControls();
 });
 
-scoutButton.addEventListener("click", () => {
+cycleBillButton?.addEventListener("click", () => {
     if (draftRequest || currentFighter) return;
-    const rumour = CORNER_RUMOURS[currentRumourIndex];
-    scoutAnswer.textContent = rumour.clue;
-    scoutAnswer.hidden = false;
-    scoutButton.disabled = true;
-    scoutButton.querySelector("span").textContent = "THE WORD IS OUT";
-    if (status.classList.contains("is-scout-warning")) {
-        status.classList.remove("is-scout-warning");
-        status.textContent = "Corner whispered. Now write your contender below.";
-    }
+    currentPeteIndex = (currentPeteIndex + 1) % PETE_ROSTER.length;
+    activeBill = buildFightBill(artwork.venue.id, currentPeteIndex, randomSeed32());
+    selectedEdgeId = activeBill.edges[0].id;
+    status.textContent = "";
+    renderFightBill();
 });
 
-cycleScoutButton?.addEventListener("click", () => {
-    if (draftRequest || currentFighter) return;
-    const available = CORNER_RUMOURS.map((_, i) => i).filter((i) => i !== currentRumourIndex);
-    const nextIndex = available.length > 0 ? available[Math.floor(Math.random() * available.length)] : 0;
-    applyRumour(nextIndex);
-    try {
-        localStorage.setItem("basement-circuit:last-rumour", CORNER_RUMOURS[nextIndex].id);
-    } catch {}
-});
-
-bribeButton?.addEventListener("click", async () => {
+rollBillButton?.addEventListener("click", async () => {
     if (draftRequest || currentFighter) return;
     const token = getAccessToken();
     if (!token) {
-        status.classList.remove("is-scout-warning");
-        status.textContent = "Connect Pollinations to bribe the informant for live AI rumours.";
+        status.textContent = "Connect Pollinations to roll a custom bill.";
         connectButton.focus({ preventScroll: true });
         return;
     }
-    draftRequest = "scout";
+    draftRequest = "bill";
     syncDraftControls();
-    const labelSpan = bribeButton.querySelector("span");
-    if (labelSpan) labelSpan.textContent = "BRIBING…";
-    else bribeButton.textContent = "BRIBING…";
-    status.classList.remove("is-scout-warning");
-    status.textContent = "Passing coins across the table for the latest cellar whisper…";
+    const labelSpan = rollBillButton.querySelector("span");
+    if (labelSpan) labelSpan.textContent = "ROLLING…";
+    status.textContent = "Drawing a fresh challenger and ring rule…";
     try {
-        const customRumour = await generateCustomRumour(token);
-        CORNER_RUMOURS.unshift(customRumour);
-        applyRumour(0);
-        scoutAnswer.textContent = customRumour.clue;
-        scoutAnswer.hidden = false;
-        scoutButton.disabled = true;
-        scoutButton.querySelector("span").textContent = "THE WORD IS OUT";
-        try {
-            localStorage.setItem("basement-circuit:last-rumour", customRumour.id);
-        } catch {}
-        status.textContent = "The informant took the bribe. Read the secret flaw above!";
+        activeBill = await generateCustomBill(token, artwork.venue);
+        selectedEdgeId = activeBill.edges[0].id;
+        status.textContent = `${activeBill.pete.name} signed onto tonight’s bill.`;
+        renderFightBill();
     } catch (err) {
-        showRequestError(err, "The informant pocketed your coins and slipped away.");
+        showRequestError(err, "Couldn’t reach the matchmaker.");
     } finally {
         draftRequest = "";
+        if (labelSpan) labelSpan.textContent = "✦ ROLL NEW BILL";
         syncDraftControls();
-        if (labelSpan) labelSpan.textContent = "✦ BRIBE INFORMANT";
-        else bribeButton.textContent = "✦ BRIBE INFORMANT";
+    }
+});
+
+cutmanButton?.addEventListener("click", async () => {
+    if (draftRequest || currentFighter) return;
+    const line = lineInput.value.trim().replace(/\s+/g, " ");
+    const validation = validateContenderLine(line);
+    if (!validation.ok) {
+        status.textContent = validation.reason;
+        lineInput.focus({ preventScroll: true });
+        return;
+    }
+    const token = getAccessToken();
+    if (!token) {
+        status.textContent = "Connect Pollinations to slip the cutman.";
+        connectButton.focus({ preventScroll: true });
+        return;
+    }
+    draftRequest = "cutman";
+    syncDraftControls();
+    const labelSpan = cutmanButton.querySelector("span");
+    if (labelSpan) labelSpan.textContent = "TAILORING…";
+    status.textContent = "Cutman’s wrapping custom tricks for your line…";
+    try {
+        const customEdges = await generateCustomEdges(token, line, activeBill);
+        const backup = activeBill.edges.find((edge) => !edge.id.startsWith("ai-edge-")) || activeBill.edges[2];
+        activeBill = { ...activeBill, edges: [...customEdges, backup] };
+        selectedEdgeId = customEdges[0].id;
+        status.textContent = "Two custom Corner Edges added to the bill.";
+        renderFightBill();
+    } catch (err) {
+        showRequestError(err, "The cutman slipped away.");
+    } finally {
+        draftRequest = "";
+        if (labelSpan) labelSpan.textContent = "✦ SLIP THE CUTMAN";
+        syncDraftControls();
     }
 });
 
@@ -305,36 +356,13 @@ form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (draftRequest || currentFighter) return;
     const line = lineInput.value.trim().replace(/\s+/g, " ");
-    if (!scoutAnswer.textContent) {
-        status.classList.add("is-scout-warning");
-        status.innerHTML = `
-            <span class="status-manicule" aria-hidden="true">
-                <svg viewBox="0 0 32 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M30 4v12" />
-                    <path d="M26 3v14" />
-                    <path d="M22 3v14" />
-                    <path d="M22 6c-2-3-6-3-8-1l-3 3" />
-                    <path d="M12 8H3c-1.1 0-2 .9-2 2s.9 2 2 2h9" />
-                    <path d="M12 12h4c1.1 0 2 .7 2 1.5s-.9 1.5-2 1.5h-3" />
-                    <path d="M13 15h4c1.1 0 2 .7 2 1.5s-.9 1.5-2 1.5h-4" />
-                </svg>
-            </span>
-            <span>Get the word from the corner before you write your contender.</span>
-        `;
-        status.scrollIntoView({ behavior: "smooth", block: "center" });
-        scoutButton.focus({ preventScroll: true });
-        return;
-    }
-    status.classList.remove("is-scout-warning");
     const validation = validateContenderLine(line);
     if (!validation.ok) {
-        status.classList.add("is-scout-warning");
         status.textContent = validation.reason;
         status.scrollIntoView({ behavior: "smooth", block: "center" });
         lineInput.focus({ preventScroll: true });
         return;
     }
-    const activeRumour = CORNER_RUMOURS[currentRumourIndex];
     const token = getAccessToken();
     draftRequest = "forge";
     syncDraftControls();
@@ -351,12 +379,12 @@ form.addEventListener("submit", async (event) => {
     }, 1800);
     forgePanel.hidden = false;
     forgePanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    status.textContent = token ? "The artist’s got your line. Give them a moment." : "The house artist’s sketching a practice card.";
+    status.textContent = "";
     let fighter;
     try {
         fighter = token
-            ? await forgeFighter(line, token, activeRumour)
-            : { ...makeFighter(line, activeRumour), name: artwork.unknown.name };
+            ? await forgeFighter(line, token)
+            : { ...makeFighter(line), name: artwork.unknown.name };
         if (fighter.dq) {
             status.textContent = fighter.reason || "The referee’s called a foul. Try a different contender.";
             return;
@@ -375,100 +403,126 @@ form.addEventListener("submit", async (event) => {
         renderAuthState();
     }
     currentLine = line;
-    seriesRumour = activeRumour;
-    distractionSpent = false;
+    legacyReplayState = null;
+    seriesBill = activeBill;
+    seriesEdgeId = selectedEdgeId;
+    edgeSpent = false;
+    adaptation = null;
     boutNumber = 1;
     seriesResults.length = 0;
-    rematch = 0;
-    ticket = { seed: crypto.getRandomValues(new Uint32Array(1))[0], wary: false, adapts: true, counterRound: 0, offerLate: false };
-    showDossier(line, fighter, Boolean(token), activeRumour);
+    showDossier(line, fighter, Boolean(token));
     await prepareRing(fighter);
 });
 
 startFightButton.addEventListener("click", () => playFight());
+
 returnCornerButton?.addEventListener("click", () => {
     if (boutNumber <= MAX_BOUTS && returnCornerButton.dataset.action === "return-corner") {
         fightPanel.scrollIntoView({ behavior: "smooth", block: "start" });
         randomizeTaglines(true);
-        renderChallengerCard(seriesRumour);
+        renderChallengerCard();
+        renderBetweenEdgeSwitcher();
         startFightButton.disabled = false;
         returnCornerButton.disabled = true;
         startFightButton.focus({ preventScroll: true });
         if (homeHpVal && currentFighter) homeHpVal.textContent = `${currentFighter.maxHp} HP`;
         if (homeHpBar) homeHpBar.style.width = "100%";
-        $("[data-fight-status]").textContent = `Corner sponge down complete. HP restored to full (${currentFighter?.maxHp || 76} HP) for Bout 0${boutNumber}.`;
+        $("[data-fight-status]").textContent = "";
     } else {
-        lineInput.readOnly = false;
-        lineInput.value = "";
-        count.textContent = "0";
-        cycleScoutButton.removeAttribute("title");
-        bribeButton.removeAttribute("title");
-        form.setAttribute("aria-busy", "false");
-        renderAuthState();
-        currentFighter = null;
-        seriesRumour = null;
-        boutNumber = 1;
-        rematch = 0;
-        lastFightTape = null;
-        ticket = null;
-        petePortraitFighter = null;
-        cornerSketch = null;
-        releasePortrait(homeAvatar);
-        releasePortrait(awayAvatar);
-        homeAvatar.replaceChildren();
-        awayAvatar.replaceChildren();
-        if (location.hash.startsWith("#fight=")) {
-            history.replaceState(null, "", location.pathname + location.search);
-        }
-        fightPanel.hidden = true;
-        boutResult.hidden = true;
-        applyRumour(currentRumourIndex);
-        artwork = openingArtwork;
-        renderOpeningArtwork();
-        if (boutStripLeft) boutStripLeft.textContent = "TONIGHT’S MAIN EVENT";
-        if (boutStripRight) {
-            boutStripRight.textContent = "RULES: MOSTLY FAIR";
-            boutStripRight.style.color = "";
-        }
-        if (stageMark) {
-            stageMark.textContent = "VS";
-            stageMark.className = "stage-mark";
-        }
-        if (stageCaption) {
-            stageCaption.textContent = "SOMEONE HAS TO LOSE";
-            stageCaption.className = "stage-caption";
-        }
-        if (boutFooterLeft) boutFooterLeft.textContent = "SEVEN ROUNDS OR A KNOCKOUT";
-        if (boutFooterRight) boutFooterRight.textContent = "THE HOUSE TAKES NO RESPONSIBILITY";
-        const cornerHome = $(".corner-home");
-        const cornerAway = $(".corner-away");
-        cornerHome?.classList.remove("is-series-winner", "is-series-loser");
-        cornerAway?.classList.remove("is-series-winner", "is-series-loser");
-        const healthStatus = $(".health-row span");
-        if (healthStatus) {
-            healthStatus.textContent = "WAITING ON THE INTRODUCTIONS";
-            healthStatus.className = "";
-        }
-        if (seriesStamp) seriesStamp.textContent = `BOUT 01 / 03`;
-        if (matchmakerSub) matchmakerSub.textContent = `BOUT 01 / 03 · SEVEN ROUNDS`;
-        status.textContent = "A good line can beat a bad matchup.";
-        $("#top")?.scrollIntoView({ behavior: "smooth", block: "start" });
-        lineInput.focus();
+        resetDraft();
     }
 });
+
+function resetDraft() {
+    lineInput.readOnly = false;
+    lineInput.value = "";
+    count.textContent = "0";
+    cycleBillButton.removeAttribute("title");
+    rollBillButton.removeAttribute("title");
+    form.setAttribute("aria-busy", "false");
+    renderAuthState();
+    currentFighter = null;
+    legacyReplayState = null;
+    boutNumber = 1;
+    lastFightTape = null;
+    edgeSpent = false;
+    adaptation = null;
+    petePortraitFighter = null;
+    cornerSketch = null;
+    betweenEdgesWrap.hidden = true;
+    releasePortrait(homeAvatar);
+    releasePortrait(awayAvatar);
+    homeAvatar.replaceChildren();
+    awayAvatar.replaceChildren();
+    if (location.hash.startsWith("#fight=")) {
+        history.replaceState(null, "", location.pathname + location.search);
+    }
+    fightPanel.hidden = true;
+    boutResult.hidden = true;
+    artwork = openingArtwork;
+    currentPeteIndex = Math.floor(Math.random() * PETE_ROSTER.length);
+    activeBill = buildFightBill(artwork.venue.id, currentPeteIndex, randomSeed32());
+    selectedEdgeId = activeBill.edges[0].id;
+    seriesBill = activeBill;
+    seriesEdgeId = selectedEdgeId;
+    renderOpeningArtwork();
+    renderFightBill();
+    if (boutStripLeft) boutStripLeft.textContent = "TONIGHT’S MAIN EVENT";
+    if (boutStripRight) {
+        boutStripRight.textContent = "RULES: MOSTLY FAIR";
+        boutStripRight.style.color = "";
+    }
+    if (stageMark) {
+        stageMark.textContent = "VS";
+        stageMark.className = "stage-mark";
+    }
+    if (stageCaption) {
+        stageCaption.textContent = "SOMEONE HAS TO LOSE";
+        stageCaption.className = "stage-caption";
+    }
+    if (boutFooterLeft) boutFooterLeft.textContent = "SEVEN ROUNDS OR A KNOCKOUT";
+    if (boutFooterRight) boutFooterRight.textContent = "THE HOUSE TAKES NO RESPONSIBILITY";
+    $(".corner-home")?.classList.remove("is-series-winner", "is-series-loser");
+    $(".corner-away")?.classList.remove("is-series-winner", "is-series-loser");
+    const healthStatus = $(".health-row span");
+    if (healthStatus) {
+        healthStatus.textContent = "WAITING ON THE INTRODUCTIONS";
+        healthStatus.className = "";
+    }
+    if (seriesStamp) seriesStamp.textContent = "BOUT 01 / 03";
+    if (matchmakerSub) matchmakerSub.textContent = "BOUT 01 / 03 · SEVEN ROUNDS";
+    status.textContent = "";
+    $("#top")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    lineInput.focus();
+}
+
+function renderBetweenEdgeSwitcher() {
+    if (legacyReplayState || edgeSpent || boutNumber > MAX_BOUTS) {
+        betweenEdgesWrap.hidden = true;
+        return;
+    }
+    betweenEdgesWrap.hidden = false;
+    renderEdgeButtons(betweenEdgeChips, seriesBill.edges, seriesEdgeId, false, (edgeId) => {
+        seriesEdgeId = edgeId;
+        selectedEdgeId = edgeId;
+        renderBetweenEdgeSwitcher();
+        renderFightBill();
+    });
+}
+
 shareButton.addEventListener("click", shareFight);
 $("[data-action='how']").addEventListener("click", showHowToPlay);
 connectButton.addEventListener("click", async () => {
     if (getAccessToken()) {
         disconnectPollinations();
         renderAuthState();
-        status.textContent = "Pollinations disconnected on this device.";
+        status.textContent = "Pollinations disconnected.";
         return;
     }
     try {
         await connectPollinations(lineInput.value.trim());
     } catch (error) {
-        status.textContent = error instanceof Error ? error.message : "Couldn’t open the Pollinations sign-in.";
+        status.textContent = error instanceof Error ? error.message : "Couldn’t open Pollinations sign-in.";
     }
 });
 
@@ -539,31 +593,31 @@ function resetPortraitCheck(isPete) {
 
 const portraitProblems = {
     moderation: "Pollinations blocked the image under its content policy.",
-    network: "The image request could not reach or finish talking to Pollinations.",
+    network: "The image request could not reach Pollinations.",
     timeout: "The image request timed out.",
-    unreadable: "Pollinations returned an image the browser could not read.",
+    unreadable: "Pollinations returned an unreadable image.",
 };
 
-function portraitProblem({ problem, status }) {
+function portraitProblem({ problem, status: code }) {
     if (problem) return portraitProblems[problem];
-    if (status === 401) return "The Pollinations session was rejected. Reconnect to try again.";
-    if (status === 402) return "The Pollinations budget or balance could not cover the image.";
-    if (status === 403) return "Pollinations denied access to the image request.";
-    if (status === 429) return "Pollinations rate-limited the image request. Wait a moment before retrying.";
-    if (status >= 500) return "The image service was unavailable.";
-    return `Pollinations rejected the image request (HTTP ${status}).`;
+    if (code === 401) return "Session rejected. Reconnect to retry.";
+    if (code === 402) return "Balance could not cover the image.";
+    if (code === 403) return "Access denied for the image request.";
+    if (code === 429) return "Rate-limited. Wait a moment before retrying.";
+    if (code >= 500) return "Image service unavailable.";
+    return `Image rejected (HTTP ${code}).`;
 }
 
 function showPortraitFailure(panel, attempts) {
     const last = attempts.at(-1);
-    panel.querySelector("[data-portrait-status]").textContent = portraitProblem(last) + " Showing the house sketch.";
+    panel.querySelector("[data-portrait-status]").textContent = `${portraitProblem(last)} Showing house sketch.`;
     const details = panel.querySelector("details");
     details.querySelector("ul").replaceChildren(...attempts.map((attempt) => {
         const item = document.createElement("li");
-        const status = attempt.status ? `HTTP ${attempt.status}` : "";
+        const code = attempt.status ? `HTTP ${attempt.status}` : "";
         const result = attempt.problem ? portraitProblem(attempt) : "";
         const reference = attempt.requestId ? `Request ID ${attempt.requestId}` : "";
-        item.textContent = [attempt.model, status, result, reference].filter(Boolean).join(" · ");
+        item.textContent = [attempt.model, code, result, reference].filter(Boolean).join(" · ");
         return item;
     }));
     details.hidden = false;
@@ -581,8 +635,9 @@ async function inkPortrait(fighter, isPete) {
         note.textContent = "Reconnect Pollinations to generate this portrait.";
         return;
     }
-    note.textContent = isPete ? "Inking Pete’s portrait…" : "Inking your portrait…";
-    const { url, attempts } = await loadFighterAvatar(fighter, isPete, token, isPete ? ticket.seed : "");
+    note.textContent = isPete ? `Inking ${fighter.name}…` : "Inking contender…";
+    const seriesSeed = isPete ? String(seriesBill?.seed || legacyReplayState?.ticket?.seed || "") : "";
+    const { url, attempts } = await loadFighterAvatar(fighter, isPete, token, seriesSeed);
     const image = new Image();
     if (url) {
         image.src = url;
@@ -620,17 +675,22 @@ async function inkPortrait(fighter, isPete) {
     return true;
 }
 
-function renderChallengerCard(rumour) {
-    const challenger = makeChallenger(rumour, rematch, ticket);
+function renderChallengerCard() {
+    const challenger = legacyReplayState
+        ? makeChallenger(legacyReplayState.rumour, legacyReplayState.rematch, legacyReplayState.ticket)
+        : makeChallengerFromBill(seriesBill, boutNumber - 1, adaptation);
+
     if (challengerName) challengerName.textContent = challenger.name;
+    if (stageAwayName) stageAwayName.textContent = challenger.name.toUpperCase();
     const billing = $("[data-house-billing]");
     billing.textContent = challenger.title;
     billing.hidden = false;
     const memory = $("[data-house-memory]");
-    memory.textContent = ticket?.wary ? rematchRead(rumour.id, ticket.adapts) : "";
+    memory.textContent = adaptation ? adaptation.summary : "";
     awayLookBadge.textContent = challenger.title;
     if (awayHpVal) awayHpVal.textContent = `${challenger.maxHp} HP`;
     if (awayHpBar) awayHpBar.style.width = "100%";
+
     if (challengerTraits) {
         challengerTraits.replaceChildren(
             makeTrait("Strength", challenger.strength),
@@ -651,21 +711,22 @@ function renderChallengerCard(rumour) {
         }));
     }
     const drawing = document.createElement("template");
-    drawing.innerHTML = petePortrait(artwork.pete, challenger.kit);
+    drawing.innerHTML = petePortrait(artwork.pete, challenger.silhouette || challenger.kit || "pigeon");
     const portrait = drawing.content.firstElementChild;
     cornerSketch = cropPortrait(portrait);
     return { challenger, portrait };
 }
 
-function showDossier(line, fighter, fromPollinations, rumour) {
+function showDossier(line, fighter, fromPollinations) {
     currentFighter = fighter;
     syncDraftControls();
     submitButton.textContent = "LINE SEALED";
-    cycleScoutButton.title = "Rumour locked for the active bout series";
-    bribeButton.title = "Matchup sealed. Bribe available when drafting a new card";
+    cycleBillButton.title = "Locked for active series";
+    rollBillButton.title = "Locked for active series";
+    betweenEdgesWrap.hidden = true;
     if (boutStripLeft) boutStripLeft.textContent = "TONIGHT’S MAIN EVENT";
     if (boutStripRight) {
-        boutStripRight.textContent = "RULES: MOSTLY FAIR";
+        boutStripRight.textContent = legacyReplayState ? "RULES: MOSTLY FAIR" : `RULE: ${seriesBill.rule.title.toUpperCase()}`;
         boutStripRight.style.color = "";
     }
     if (stageMark) {
@@ -684,8 +745,8 @@ function showDossier(line, fighter, fromPollinations, rumour) {
     homeRingName.textContent = fighter.name;
     if (homeHpVal) homeHpVal.textContent = `${fighter.maxHp} HP`;
     if (homeHpBar) homeHpBar.style.width = "100%";
-    if (seriesStamp) seriesStamp.textContent = `BOUT 01 / 03`;
-    if (matchmakerSub) matchmakerSub.textContent = `BOUT 01 / 03 · SEVEN ROUNDS`;
+    if (seriesStamp) seriesStamp.textContent = "BOUT 01 / 03";
+    if (matchmakerSub) matchmakerSub.textContent = "BOUT 01 / 03 · SEVEN ROUNDS";
     startFightButton.disabled = true;
     const [style, mark] = fighterStyle(line, fighter.look);
     $("[data-home-look]").textContent = `${mark} DIVISION · CONTENDER`;
@@ -710,13 +771,13 @@ function showDossier(line, fighter, fromPollinations, rumour) {
         return chip;
     }));
     renderContenderPortrait();
-    const { challenger, portrait } = renderChallengerCard(rumour);
+    const { challenger, portrait } = renderChallengerCard();
     releasePortrait(awayAvatar);
     stageAwayArt.replaceChildren(portrait);
     awayAvatar.replaceChildren(cornerSketch.cloneNode(true));
     resetPortraitCheck(true);
     petePortraitFighter = fromPollinations ? challenger : null;
-    $("[data-fight-status]").textContent = fromPollinations ? "Card inked by Pollinations." : "Local rules preview · no credit used.";
+    $("[data-fight-status]").textContent = "";
     fightPanel.hidden = false;
     boutResult.hidden = true;
     fightPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -726,31 +787,27 @@ async function prepareRing(fighter) {
     const connected = Boolean(petePortraitFighter);
     const fightStatus = $("[data-fight-status]");
     const steps = connected
-        ? ["Inking both fighter portraits…", "The house sketches are holding your places.", "Still waiting on the portrait press…"]
-        : ["Setting out the house sketches…"];
+        ? ["Inking both portraits…", "Waiting on the portrait press…"]
+        : ["Setting the ring…"];
     let step = 0;
     ringStep.textContent = steps[step];
     ringPreparation.hidden = false;
     dossierGrid.inert = true;
-    startFightButton.textContent = "Preparing the ring…";
-    fightStatus.textContent = "You can ring the bell once both corners are ready.";
-    status.textContent = "Your card is inked. The ring is being prepared.";
+    startFightButton.textContent = "Preparing…";
+    fightStatus.textContent = "";
     const timer = connected ? setInterval(() => {
         step = Math.min(step + 1, steps.length - 1);
         if (ringStep.textContent !== steps[step]) ringStep.textContent = steps[step];
     }, 2800) : null;
     const portraits = connected ? [inkPortrait(fighter, false), inkPortrait(petePortraitFighter, true)] : [];
-    const [, ...results] = await Promise.allSettled([wait(950), ...portraits]);
+    const [, ...results] = await Promise.allSettled([wait(750), ...portraits]);
     clearInterval(timer);
     const usedSketch = results.some((result) => result.status !== "fulfilled" || !result.value);
     ringPreparation.hidden = true;
     dossierGrid.inert = false;
     startFightButton.innerHTML = 'Ring Bout 1 <span aria-hidden="true">↗</span>';
     startFightButton.disabled = false;
-    fightStatus.textContent = usedSketch
-        ? "Ring ready. A house sketch stands in for any portrait that couldn’t load."
-        : connected ? "Ring ready. Both portraits are inked." : "Ring ready. Practice uses the house sketches.";
-    status.textContent = "Your fighter’s on the card. Ring the bell when you’re ready.";
+    fightStatus.textContent = connected && usedSketch ? "A house sketch stands in for an uninked portrait." : "";
 }
 
 function makeRoundEntry(event) {
@@ -759,6 +816,7 @@ function makeRoundEntry(event) {
     const mark = document.createElement("span");
     const description = document.createElement("p");
     const damage = document.createElement("small");
+    const awayLabel = (seriesBill?.pete?.name || "PETE").toUpperCase();
 
     round.textContent = event.round === 8 ? "Tie-Breaker" : `Round ${event.round}`;
     if (event.round === 8) item.className = "round-sudden-death ";
@@ -766,18 +824,22 @@ function makeRoundEntry(event) {
     mark.setAttribute("aria-hidden", "true");
     description.textContent = event.text;
 
-    if (event.damage === 0) {
+    if (event.edgeEvent) {
+        item.className += "round-hit hit-exploit";
+        mark.textContent = "★";
+        damage.textContent = event.damage > 0 ? `-${event.damage} ${awayLabel}` : "EDGE";
+    } else if (event.damage === 0) {
         item.className += "round-miss hit-miss";
         mark.textContent = "↝";
         damage.textContent = "0 damage";
     } else if (event.counter) {
         item.className += "round-hit hit-exploit";
         mark.textContent = "★";
-        damage.textContent = `-${event.damage} PETE (EXPLOIT)`;
+        damage.textContent = `-${event.damage} ${awayLabel} (READ)`;
     } else if (event.isHome) {
         item.className += "round-hit hit-dealt";
         mark.textContent = "✦";
-        damage.textContent = `-${event.damage} PETE`;
+        damage.textContent = `-${event.damage} ${awayLabel}`;
     } else {
         item.className += "round-hit hit-taken";
         mark.textContent = "▼";
@@ -799,32 +861,56 @@ function wait(ms) {
     return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
-const cornerProps = {
-    clocks: ["Wind the watch", "Pete’s plugged his ears with cotton wool."],
-    horns: ["Sound the horn", "Pete’s come back in earmuffs."],
-    crisps: ["Crinkle the packet", "Pete’s already eaten. There’s salt on his gloves."],
-    mirrors: ["Flash the mirror", "Pete’s chalked over every shiny buckle."],
-    water: ["Soak his wings", "Pete’s waxed his feathers against the splash."],
-    whistles: ["Blow the whistle", "Pete’s pulled his cap down over his ears."],
-    umbrellas: ["Open the umbrella", "Pete’s keeping one eye on the umbrella catch."],
-    balloons: ["Pop the balloon", "Pete’s braced for the pop before the bell even goes."],
-};
+async function callFromBillCorner(round, read, fighter, activeEdgeObj, canUseEdge) {
+    const moveKeys = ["move-0", "move-1", "move-2"];
+    const options = [...moveKeys];
+    if (canUseEdge) options.push("edge");
 
-function rematchRead(id, adapts) {
-    if (!adapts) return "Pete remembers your last distraction and keeps his guard up.";
-    const detail = cornerProps[id]?.[1] ?? "Pete keeps a wing free for the trick that caught him last time.";
-    return detail + " He’s watching your hands. Push in round four to catch him looking.";
+    for (const button of cornerBreak.querySelectorAll("[data-call]")) {
+        const call = button.dataset.call;
+        button.hidden = !options.includes(call);
+        if (moveKeys.includes(call)) {
+            const idx = Number(call.slice(-1));
+            const move = fighter.moves[idx] || fighter.moves[0];
+            button.querySelector("b").textContent = move.name;
+            button.querySelector("span").textContent = move.kind.toUpperCase();
+        } else if (call === "edge" && activeEdgeObj) {
+            button.querySelector("b").textContent = activeEdgeObj.name;
+            button.querySelector("span").textContent = "EDGE · COUNTS AS TURN";
+        }
+    }
+    cornerHeading.textContent = `Corner call · Before round ${round}`;
+    if (cornerMood) {
+        cornerMood.textContent = read?.mood || "";
+        cornerMood.hidden = !read?.mood;
+    }
+    $("[data-corner-read]").textContent = read?.tell || "";
+    reserveDistraction.hidden = true;
+    setCornerBreak(true);
+
+    const choice = await new Promise((resolve) => {
+        function choose(event) {
+            const call = event.target.closest("[data-call]")?.dataset.call;
+            if (!options.includes(call)) return;
+            cornerBreak.removeEventListener("click", choose);
+            resolve(call);
+        }
+        cornerBreak.addEventListener("click", choose);
+    });
+    setCornerBreak(false);
+    return choice;
 }
 
-async function callFromCorner(round, read, distractionAvailable, rumour) {
+async function callLegacyCorner(round, read, distractionAvailable, rumour) {
     const options = round === 6 ? ["rumour", "hold"] : ["push", "brace", "gamble"];
     if (round === 4 && distractionAvailable) options.push("rumour");
     for (const button of cornerBreak.querySelectorAll("[data-call]")) {
         button.hidden = !options.includes(button.dataset.call);
     }
     cornerHeading.textContent = `Your corner · Before round ${round}`;
+    if (cornerMood) cornerMood.hidden = true;
     const prop = cornerBreak.querySelector("[data-call='rumour'] b");
-    prop.textContent = rumour.action || cornerProps[rumour.id]?.[0] || rumour.moves?.[0]?.name || "Spring the rumour";
+    prop.textContent = rumour.action || rumour.moves?.[0]?.name || "Spring the rumour";
     $("[data-corner-read]").textContent = read;
     reserveDistraction.hidden = round !== 4 || !distractionAvailable;
     reserveInput.checked = false;
@@ -890,30 +976,44 @@ async function playFight(replay = null) {
     if (!currentFighter || fightInProgress || (!replay && startFightButton.disabled)) return;
     fightInProgress = true;
     startFightButton.disabled = true;
+    betweenEdgesWrap.hidden = true;
     resultNavigation.hidden = true;
     shareButton.disabled = true;
     shareButton.textContent = "SHARE THIS TAPE ↗";
     seriesRecap.hidden = true;
-    const activeRumour = replay?.rumour ?? seriesRumour;
-    const fighter = currentFighter;
-    const prepared = fighter.hasExploit || fighter.hasCrisps;
-    const distractionAvailable = prepared && !distractionSpent;
-    if (!replay) {
-        tactic = "hold";
-        ticket.counterRound = 0;
-        ticket.offerLate = false;
-    }
-    const simulate = () => simulateFight(currentLine, tactic, rematch, fighter, activeRumour, ticket);
-    let bout = simulate();
 
+    const isLegacy = Boolean(replay?.mode === "legacy" || legacyReplayState);
+    const fighter = currentFighter;
+    const activeEdgeObj = !isLegacy
+        ? (seriesBill.edges.find((item) => item.id === seriesEdgeId) || seriesBill.edges[0])
+        : null;
+    const boutStartEdgeSpent = replay ? Boolean(replay.edgeSpent) : edgeSpent;
+    const phaseCalls = replay?.mode === "bill" ? { ...replay.phaseCalls } : {};
+    let legacyTactic = replay?.mode === "legacy" ? replay.tactic : "hold";
+
+    const runSim = () => isLegacy
+        ? simulateFight(
+            currentLine,
+            legacyTactic,
+            legacyReplayState.rematch,
+            fighter,
+            legacyReplayState.rumour,
+            legacyReplayState.ticket,
+        )
+        : simulateBillFight(fighter, seriesBill, {
+            boutIndex: boutNumber - 1,
+            edgeId: seriesEdgeId,
+            edgeSpent: boutStartEdgeSpent,
+            phaseCalls,
+            adaptation,
+        });
+
+    let bout = runSim();
     playBell();
 
     const homePips = Array.from(document.querySelectorAll(".health-row div:first-child i"));
     const awayPips = Array.from(document.querySelectorAll(".health-row .health-away i"));
     const healthStatus = $(".health-row span");
-    const cornerHome = $(".corner-home");
-    const cornerAway = $(".corner-away");
-
     homePips.forEach((pip) => pip.classList.add("pip-on"));
     awayPips.forEach((pip) => pip.classList.add("pip-on"));
     if (healthStatus) healthStatus.textContent = `BOUT ${boutNumber} OF 3 · UNDERWAY`;
@@ -924,7 +1024,7 @@ async function playFight(replay = null) {
     resultTitle.textContent = "Ringside";
     fightPhase.textContent = "The bell goes";
     setLiveCorner(liveCorners.home, bout.fighter, homeAvatar.firstElementChild);
-    setLiveCorner(liveCorners.away, bout.challenger, awayAvatar.querySelector("img") ?? cornerSketch, bout.challenger.title);
+    setLiveCorner(liveCorners.away, bout.challenger, awayAvatar.querySelector("img") ?? cornerSketch, bout.challenger.name);
     if (homeHpVal && bout.fighter) homeHpVal.textContent = `${bout.fighter.maxHp} / ${bout.fighter.maxHp} HP`;
     if (homeHpBar) homeHpBar.style.width = "100%";
     if (awayHpVal && bout.challenger) awayHpVal.textContent = `${bout.challenger.maxHp} / ${bout.challenger.maxHp} HP`;
@@ -933,42 +1033,57 @@ async function playFight(replay = null) {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     boutResult.scrollIntoView({ behavior: reducedMotion ? "instant" : "smooth", block: "start" });
     resultTitle.focus({ preventScroll: true });
+
     for (let index = 0; index < bout.log.length; index += 1) {
         const round = bout.log[index].round;
         const newRound = round !== bout.log[index - 1]?.round;
-        const lateCall = round === 6 && ticket
-            && (ticket.offerLate || (replay?.legacyCornerPrompt && prepared && ticket.counterRound !== 4));
-        if (ticket && newRound && (round === 4 || lateCall)) {
-            const midBout = round === 4;
-            const read = midBout ? bout.challenger.tell : "Pete’s watching your hands. The distraction is riskier this late.";
+
+        if (!isLegacy && newRound && (round === 2 || round === 4 || round === 6)) {
+            const read = bout.reads?.[round];
+            const spentAlready = boutStartEdgeSpent || Object.values(phaseCalls).includes("edge");
+            const canUseEdge = activeEdgeObj?.kind === "active" && !spentAlready;
             if (!replay) {
-                let advice = read;
-                if (midBout) {
-                    advice += bout.challenger.tellCall === "brace"
-                        ? " Block to soften the hit."
-                        : " Push to press the opening.";
-                    if (prepared && distractionSpent) advice += " You’ve spent your distraction for this series.";
-                }
-                fightPhase.textContent = "Corner break";
-                const { call, offerLate } = await callFromCorner(round, advice, distractionAvailable, activeRumour);
-                if (midBout) {
-                    tactic = call;
-                    ticket.offerLate = offerLate;
-                }
-                if (call === "rumour") {
-                    ticket.counterRound = round;
-                    distractionSpent = true;
-                }
-                // Choices only affect the coming round. The ticket reproduces the rounds already shown.
-                bout = simulate();
+                fightPhase.textContent = "Corner call";
+                const call = await callFromBillCorner(round, read, fighter, activeEdgeObj, canUseEdge);
+                phaseCalls[round] = call;
+                bout = runSim();
             }
-            const call = midBout ? tactic : ticket.counterRound === 6 ? "rumour" : "hold";
-            const calls = { push: "Push.", brace: "Block.", gamble: "Gamble.", rumour: "Spring the rumour.", hold: "Keep boxing." };
-            const note = document.createElement("li");
-            note.className = "corner-note";
-            note.textContent = `Before round ${round} · ${read} ${calls[call]}`;
-            appendRoundEntry(note);
+            const usedCall = phaseCalls[round];
+            if (usedCall) {
+                const callLabel = usedCall === "edge"
+                    ? `${activeEdgeObj.name}.`
+                    : `${fighter.moves[Number(usedCall.slice(-1))]?.name || "Press"}.`;
+                const note = document.createElement("li");
+                note.className = "corner-note";
+                note.textContent = `Before round ${round} · ${read?.mood || ""} · ${callLabel}`;
+                appendRoundEntry(note);
+            }
+        } else if (isLegacy && legacyReplayState?.ticket && newRound) {
+            const ticket = legacyReplayState.ticket;
+            const prepared = fighter.hasExploit || fighter.hasCrisps;
+            const lateCall = round === 6 && (ticket.offerLate || (replay?.legacyCornerPrompt && prepared && ticket.counterRound !== 4));
+            if (round === 4 || lateCall) {
+                const midBout = round === 4;
+                const read = midBout ? bout.challenger.tell : "Pete’s watching your hands. The distraction is riskier this late.";
+                if (!replay) {
+                    fightPhase.textContent = "Corner break";
+                    const { call, offerLate } = await callLegacyCorner(round, read, prepared, legacyReplayState.rumour);
+                    if (midBout) {
+                        legacyTactic = call;
+                        ticket.offerLate = offerLate;
+                    }
+                    if (call === "rumour") ticket.counterRound = round;
+                    bout = runSim();
+                }
+                const call = midBout ? legacyTactic : ticket.counterRound === 6 ? "rumour" : "hold";
+                const calls = { push: "Push.", brace: "Block.", gamble: "Gamble.", rumour: "Spring the rumour.", hold: "Keep boxing." };
+                const note = document.createElement("li");
+                note.className = "corner-note";
+                note.textContent = `Before round ${round} · ${read} ${calls[call]}`;
+                appendRoundEntry(note);
+            }
         }
+
         if (newRound) fightPhase.textContent = round === 8 ? "Sudden death" : `Round ${round} of 7`;
         const event = bout.log[index];
         appendRoundEntry(makeRoundEntry(event));
@@ -994,15 +1109,15 @@ async function playFight(replay = null) {
             const defender = liveCorners[event.isHome ? "away" : "home"].portrait;
             defender.animate([
                 { transform: "translateX(0)" },
-                { transform: `translateX(${event.isHome ? 4 : -4}px)`, offset: .35 },
+                { transform: `translateX(${event.isHome ? 4 : -4}px)`, offset: 0.35 },
                 { transform: "translateX(0)" },
             ], { duration: 180 });
         }
 
-        if (event.damage === 0) {
-            playMiss();
-        } else if (event.counter) {
+        if (event.edgeEvent || event.counter) {
             playExploit();
+        } else if (event.damage === 0) {
+            playMiss();
         } else {
             playHit(event.critical);
         }
@@ -1027,28 +1142,45 @@ async function playFight(replay = null) {
     resultTitle.textContent = `${bout.winner} wins`;
     fightPhase.textContent = `${bout.verdict.toLowerCase()} · ${bout.rounds} rounds`;
 
-    const tape = replay?.tape ?? recordFight(fighter, activeRumour);
-    if (!replay && bout.log.some((event) => event.counter)) ticket.wary = true;
+    const tape = replay?.rawJson ?? encodeBillTape({
+        line: currentLine,
+        fighter,
+        bill: seriesBill,
+        edgeId: seriesEdgeId,
+        edgeSpent: boutStartEdgeSpent,
+        boutIndex: boutNumber - 1,
+        phaseCalls,
+        adaptation,
+        artworkIds: artworkIds(artwork),
+    });
+
+    if (!replay && !isLegacy) {
+        edgeSpent = Boolean(bout.edgeSpentOut);
+        if (boutNumber < MAX_BOUTS) {
+            adaptation = deriveAdaptation({ ...bout, boutIndex: boutNumber - 1 }, adaptation);
+        }
+    }
+
+    const peteUpper = (seriesBill?.pete?.name || "PIGEON PETE").toUpperCase();
     if (replay) {
         startFightButton.textContent = "Tape complete";
         if (matchmakerSub) matchmakerSub.textContent = `RECORDED BOUT ${boutNumber}`;
         returnCornerButton.textContent = "DRAFT NEW CONTENDER ↑";
         returnCornerButton.dataset.action = "new-card";
         returnCornerButton.disabled = false;
-        $("[data-fight-status]").textContent = "Shared tape complete · no credit used.";
+        $("[data-fight-status]").textContent = "";
     } else if (boutNumber < MAX_BOUTS) {
         boutNumber += 1;
-        rematch = boutNumber - 1;
         startFightButton.disabled = true;
         startFightButton.innerHTML = `Ring Bout 0${boutNumber} <span aria-hidden="true">↗</span>`;
         if (matchmakerSub) matchmakerSub.textContent = `BOUT 0${boutNumber} / 03 · SEVEN ROUNDS`;
         if (seriesStamp) seriesStamp.textContent = `BOUT 0${boutNumber} / 03`;
         if (returnCornerButton) {
-            returnCornerButton.textContent = `RETURN TO CORNER (RESTORE HP FOR BOUT 0${boutNumber}) ↑`;
+            returnCornerButton.textContent = `NEXT BOUT CORNER (0${boutNumber}) ↑`;
             returnCornerButton.dataset.action = "return-corner";
             returnCornerButton.disabled = false;
         }
-        $("[data-fight-status]").textContent = `Return to your corner for fresh water and Pete’s next billing.`;
+        $("[data-fight-status]").textContent = "";
     } else {
         startFightButton.disabled = true;
         startFightButton.innerHTML = 'Series Complete <span aria-hidden="true">✓</span>';
@@ -1056,11 +1188,11 @@ async function playFight(replay = null) {
         const seriesLosses = seriesResults.length - seriesWins;
         const seriesWon = seriesWins > seriesLosses;
         const seriesVerdict = seriesWon ? "SERIES WON" : "SERIES LOST";
-        const winnerName = seriesWon ? (currentFighter?.name?.toUpperCase() || "YOU") : "PIGEON PETE";
+        const winnerName = seriesWon ? (currentFighter?.name?.toUpperCase() || "YOU") : peteUpper;
         const score = `${seriesWins}-${seriesLosses}`;
         renderSeriesRecap(seriesWon, score);
 
-        if (boutStripLeft) boutStripLeft.textContent = `SERIES CONCLUDED · 3 BOUTS`;
+        if (boutStripLeft) boutStripLeft.textContent = "SERIES CONCLUDED · 3 BOUTS";
         if (boutStripRight) {
             boutStripRight.textContent = `CHAMPION: ${winnerName} (${score})`;
             boutStripRight.style.color = seriesWon ? "var(--acid)" : "#f77a63";
@@ -1070,33 +1202,31 @@ async function playFight(replay = null) {
             stageMark.className = `stage-mark ${seriesWon ? "is-series-win" : "is-series-loss"}`;
         }
         if (stageCaption) {
-            stageCaption.textContent = seriesWon ? "SERIES CHAMPION" : "PETE RETAINS BELT";
+            stageCaption.textContent = seriesWon ? "SERIES CHAMPION" : "HOUSE RETAINS BELT";
             stageCaption.classList.add("is-series-verdict");
         }
         if (healthStatus) {
-            healthStatus.textContent = `🏆 ${winnerName} WINS THE SERIES (${score}) · BOUT 3: ${bout.winner.toUpperCase()} (${bout.verdict})`;
+            healthStatus.textContent = `${winnerName} WINS THE SERIES (${score})`;
             healthStatus.className = `is-series-verdict ${seriesWon ? "is-win" : "is-loss"}`;
         }
+        const cornerHome = $(".corner-home");
+        const cornerAway = $(".corner-away");
         if (cornerHome && cornerAway) {
-            if (seriesWon) {
-                cornerHome.classList.add("is-series-winner");
-                cornerAway.classList.add("is-series-loser");
-            } else {
-                cornerAway.classList.add("is-series-winner");
-                cornerHome.classList.add("is-series-loser");
-            }
+            cornerHome.classList.toggle("is-series-winner", seriesWon);
+            cornerHome.classList.toggle("is-series-loser", !seriesWon);
+            cornerAway.classList.toggle("is-series-winner", !seriesWon);
+            cornerAway.classList.toggle("is-series-loser", seriesWon);
         }
         if (boutFooterLeft) boutFooterLeft.textContent = `FINAL STANDING: ${seriesWins} WINS · ${seriesLosses} LOSSES`;
         if (boutFooterRight) boutFooterRight.textContent = seriesWon ? "ODD BELT CLAIMED · CONTENDER TRIUMPHS" : "HOUSE RETAINS THE PURSE";
-
         if (matchmakerSub) matchmakerSub.textContent = `SERIES CONCLUDED · ${seriesWins}W - ${seriesLosses}L`;
         if (seriesStamp) seriesStamp.textContent = `${seriesWins}W - ${seriesLosses}L`;
         if (returnCornerButton) {
-            returnCornerButton.textContent = `SERIES ${seriesVerdict} (${seriesWins}W - ${seriesLosses}L) · DRAFT NEW CONTENDER ↑`;
+            returnCornerButton.textContent = `SERIES ${seriesVerdict} (${score}) · NEW CARD ↑`;
             returnCornerButton.dataset.action = "new-card";
             returnCornerButton.disabled = false;
         }
-        $("[data-fight-status]").textContent = `3 Bouts Concluded · ${seriesVerdict} (${seriesWins}W - ${seriesLosses}L). Draft a new contender.`;
+        $("[data-fight-status]").textContent = "";
     }
 
     lastFightTape = tape;
@@ -1122,7 +1252,8 @@ function renderSeriesRecap(won, score) {
         "UNANIMOUS DECISION": "on points",
         "UNDERGROUND VERDICT": "on the house’s call",
     };
-    $("[data-series-verdict]").textContent = won ? "Odd Belt claimed" : "Pete keeps the Odd Belt";
+    const peteName = seriesBill?.pete?.name || "Pete";
+    $("[data-series-verdict]").textContent = won ? "Odd Belt claimed" : `${peteName} keeps the Odd Belt`;
     $("[data-series-score]").textContent = score;
     $("[data-series-bouts]").replaceChildren(...seriesResults.map((bout, index) => {
         const item = document.createElement("li");
@@ -1170,7 +1301,7 @@ function saveBout(record) {
     try {
         localStorage.setItem("basement-circuit:tape", JSON.stringify(records));
     } catch {
-        status.textContent = "The bout’s in the book. Your browser couldn’t save the tape.";
+        status.textContent = "Couldn’t save tape to browser storage.";
     }
     renderTape(records);
 }
@@ -1192,19 +1323,6 @@ function renderTape(records = readTape()) {
     }));
 }
 
-function recordFight(fighter, rumour) {
-    const tape = { v: 5, line: currentLine, tactic, rematch, rumourId: rumour.id, fighter, ticket, artwork: artworkIds(artwork) };
-    if (rumour.id.startsWith("ai-whisper-")) {
-        tape.rumour = {
-            question: rumour.question,
-            clue: rumour.clue,
-            preset: rumour.preset,
-            counterText: rumour.counterText(fighter),
-        };
-    }
-    return JSON.stringify(tape);
-}
-
 async function shareFight() {
     if (!lastFightTape) return;
     const url = new URL(window.location.href);
@@ -1217,103 +1335,71 @@ async function shareFight() {
     }
 }
 
-function validTapeStat(value) {
-    return Number.isInteger(value) && value >= 1 && value <= 8;
-}
-
-function validCornerTicket(tape) {
-    const item = tape.ticket;
-    const prepared = tape.fighter.hasExploit || tape.fighter.hasCrisps;
-    return Number.isInteger(item?.seed) && item.seed >= 0 && item.seed <= 0xffffffff
-        && typeof item.wary === "boolean" && [0, 4, 6].includes(item.counterRound)
-        && ["hold", "push", "brace", "gamble", "rumour"].includes(tape.tactic)
-        && (item.counterRound === 4) === (tape.tactic === "rumour")
-        && (!item.counterRound || prepared)
-        && (tape.v < 5 || (
-            typeof item.offerLate === "boolean"
-            && (!item.offerLate || (prepared && item.counterRound !== 4))
-            && (item.counterRound !== 6 || item.offerLate)
-        ))
-        && Number.isInteger(tape.rematch) && tape.rematch >= 0 && tape.rematch < MAX_BOUTS;
-}
-
-function validTapeMoves(moves) {
-    return Array.isArray(moves) && moves.length === 3 && moves.every((move) =>
-        typeof move?.name === "string" && ["strike", "trick", "feint", "brace"].includes(move.kind)
-    );
-}
-
-function validTapeFighter(fighter) {
-    return fighter && ["name", "look", "strength", "weakness", "quirk"].every((field) => typeof fighter[field] === "string")
-        && ["power", "speed", "guard"].every((stat) => validTapeStat(fighter.stats?.[stat]))
-        && Number.isInteger(fighter.maxHp) && fighter.maxHp >= 54 && fighter.maxHp <= 92
-        && Number.isInteger(fighter.specificity) && fighter.specificity >= 0 && fighter.specificity <= 3
-        && typeof fighter.hasExploit === "boolean" && typeof fighter.hasCrisps === "boolean"
-        && validTapeMoves(fighter.moves);
-}
-
-function readTapeRumour(tape) {
-    const builtIn = CORNER_RUMOURS.find((rumour) => rumour.id === tape.rumourId);
-    if (tape.v === 1 && builtIn?.id === "horns") {
-        // The first tape format reconstructs the contender using the original singular keywords.
-        return { ...builtIn, pattern: /\b(bell|horn|whistle|gong|siren|cymbal|shout|rattle|trumpet|alarm)\b/i };
-    }
-    if (builtIn) return builtIn;
-    const rumour = tape.rumour;
-    const preset = rumour?.preset;
-    if (tape.v < 2 || !/^ai-whisper-\d+$/.test(tape.rumourId)
-        || typeof rumour?.question !== "string" || typeof rumour.clue !== "string"
-        || typeof rumour.counterText !== "string" || typeof preset?.title !== "string"
-        || typeof preset.flaw !== "string" || !validTapeMoves(preset.moves)
-        || !["power", "speed", "guard"].every((stat) => validTapeStat(preset[stat]))) return null;
-    return { ...rumour, id: tape.rumourId, counterText: () => rumour.counterText };
-}
-
 function openSharedFight() {
     const hash = window.location.hash;
     if (!hash.startsWith("#fight=")) return;
     const tapeUnavailable = "This tape is missing information needed to replay the bout.";
-    let tape;
+    let rawJson;
     try {
-        if (hash.length <= 32000) tape = JSON.parse(new URLSearchParams(hash.slice(1)).get("fight"));
+        if (hash.length <= 32000) rawJson = new URLSearchParams(hash.slice(1)).get("fight");
     } catch {
         status.textContent = tapeUnavailable;
         return;
     }
-    if (![1, 2, 3, 4, 5].includes(tape?.v) || typeof tape.line !== "string" || !tape.line.trim()
-        || tape.line.length > 80 || (tape.v >= 2 && !validTapeFighter(tape.fighter))
-        || (tape.v >= 3 && !validCornerTicket(tape))) {
+    const decoded = rawJson ? decodeTape(rawJson) : null;
+    if (!decoded) {
         status.textContent = tapeUnavailable;
         return;
     }
-    const rumour = readTapeRumour(tape);
-    if (!rumour) {
-        status.textContent = tapeUnavailable;
-        return;
-    }
-    currentLine = tape.line.trim().replace(/\s+/g, " ");
-    ticket = tape.v >= 3 ? { ...tape.ticket, adapts: tape.v >= 4, offerLate: tape.v >= 5 && tape.ticket.offerLate } : null;
-    tactic = ticket ? tape.tactic : ["push", "brace", "gamble"].includes(tape.tactic) ? tape.tactic : "push";
-    rematch = Number.isInteger(tape.rematch) && tape.rematch >= 0 && tape.rematch < MAX_BOUTS ? tape.rematch : 0;
-    boutNumber = rematch + 1;
-    currentFighter = tape.v >= 2 ? tape.fighter : restoreFighter(tape.fighter, currentLine, rumour);
+    currentLine = decoded.line;
+    currentFighter = decoded.fighter;
     artwork = Object.fromEntries(Object.entries(artSets).map(([part, options]) =>
-        [part, options.find((option) => option.id === tape.artwork?.[part]) ?? openingArtwork[part]]
+        [part, options.find((option) => option.id === decoded.artwork?.[part]) ?? openingArtwork[part]]
     ));
-    renderVenue();
     lineInput.value = currentLine;
     count.textContent = String(currentLine.length);
-    scoutCount.textContent = "RECORDED CORNER WHISPER";
-    scoutQuestion.textContent = rumour.question;
-    scoutAnswer.textContent = rumour.clue;
-    scoutAnswer.hidden = false;
-    scoutButton.querySelector("span").textContent = "THE WORD IS OUT";
-    showDossier(currentLine, currentFighter, false, rumour);
+
+    if (decoded.mode === "legacy") {
+        legacyReplayState = decoded;
+        boutNumber = decoded.rematch + 1;
+        adaptation = null;
+        renderVenue();
+        renderFightBill();
+        showDossier(currentLine, currentFighter, false);
+        if (seriesStamp) seriesStamp.textContent = `SHARED TAPE · BOUT ${boutNumber}`;
+        if (matchmakerSub) matchmakerSub.textContent = `REPLAYING BOUT ${boutNumber}`;
+        status.textContent = "";
+        playFight({
+            mode: "legacy",
+            rawJson,
+            tactic: decoded.tactic,
+            legacyCornerPrompt: decoded.version < 5,
+        });
+        return;
+    }
+
+    legacyReplayState = null;
+    activeBill = decoded.bill;
+    seriesBill = decoded.bill;
+    selectedEdgeId = decoded.edgeId;
+    seriesEdgeId = decoded.edgeId;
+    edgeSpent = decoded.edgeSpent;
+    adaptation = decoded.adaptation;
+    boutNumber = decoded.boutIndex + 1;
+    const rosterIdx = PETE_ROSTER.findIndex((item) => item.id === decoded.bill.pete.id);
+    if (rosterIdx >= 0) currentPeteIndex = rosterIdx;
+    renderOpeningArtwork(decoded.bill.pete.silhouette);
+    renderFightBill();
+    showDossier(currentLine, currentFighter, false);
     if (seriesStamp) seriesStamp.textContent = `SHARED TAPE · BOUT ${boutNumber}`;
     if (matchmakerSub) matchmakerSub.textContent = `REPLAYING BOUT ${boutNumber}`;
-    $("[data-fight-status]").textContent = "Shared tape · no credit used.";
-    status.textContent = "Watching a shared tape from the corner.";
-    playFight({ rumour, tape: JSON.stringify(tape), legacyCornerPrompt: tape.v < 5 });
+    status.textContent = "";
+    playFight({
+        mode: "bill",
+        rawJson,
+        edgeSpent: decoded.edgeSpent,
+        phaseCalls: decoded.phaseCalls,
+    });
 }
 
 function renderAuthState() {
@@ -1356,7 +1442,7 @@ function openZoom(isChallenger) {
     zoomDialog.dataset.corner = isChallenger ? "away" : "home";
     const stageArt = isChallenger ? stageAwayArt : stageHomeArt;
     const avatarEl = isChallenger ? awayAvatar : homeAvatar;
-    const name = isChallenger ? "Pigeon Pete" : currentFighter?.name || artwork.unknown.name;
+    const name = isChallenger ? (seriesBill?.pete?.name || activeBill.pete.name) : currentFighter?.name || artwork.unknown.name;
     const img = stageArt?.querySelector("img") || avatarEl?.querySelector("img");
     const svg = stageArt?.querySelector("svg") || avatarEl?.querySelector("svg");
     if (zoomMedia) {
@@ -1369,7 +1455,7 @@ function openZoom(isChallenger) {
             zoomMedia.replaceChildren(svg.cloneNode(true));
         }
     }
-    if (zoomTag) zoomTag.textContent = isChallenger ? "HOUSE CHAMPION PORTRAIT" : "CONTENDER PORTRAIT";
+    if (zoomTag) zoomTag.textContent = isChallenger ? "TONIGHT’S PETE PORTRAIT" : "CONTENDER PORTRAIT";
     if (zoomName) zoomName.textContent = name;
     zoomDialog.showModal();
 }
@@ -1401,9 +1487,9 @@ zoomDialog?.addEventListener("click", (event) => {
 
 $("[data-action='clear-tape']")?.addEventListener("click", () => clearTape());
 
-applyRumour(currentRumourIndex);
-randomizeTaglines(false);
 renderOpeningArtwork();
+renderFightBill();
+randomizeTaglines(false);
 renderTape();
 renderAuthState();
 renderSoundState();

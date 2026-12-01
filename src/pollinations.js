@@ -181,12 +181,14 @@ export function parseCustomBill(content, venueId = "boiler", seed = 1) {
     const early = VALID_BEHAVIOURS.has(peteRaw.behaviour?.early) ? peteRaw.behaviour.early : "speed";
     const late = VALID_BEHAVIOURS.has(peteRaw.behaviour?.late) ? peteRaw.behaviour.late : "wild";
     const name = readableText(peteRaw.name, 36) || "Cellar Pete";
+    const rawLook = readableText(peteRaw.visualLook, MAX_LOOK_LENGTH) || "A battered British cellar boxer in taped wraps and heavy boots.";
+    const visualLook = rawLook[0].toLocaleUpperCase("en-GB") + rawLook.slice(1);
     const pete = {
         id: `ai-pete-${hashSeed(name + seed)}`,
         name: /pete/i.test(name) ? name : `${name} Pete`,
         title: readableText(peteRaw.title, 40) || "Cellar Challenger",
         silhouette,
-        visualLook: readableText(peteRaw.visualLook, MAX_LOOK_LENGTH) || "a battered British cellar boxer in taped wraps and heavy boots",
+        visualLook,
         habit: readableText(peteRaw.habit, 140) || "Watches the first exchange closely before unloading heavy hooks.",
         stats,
         moves,

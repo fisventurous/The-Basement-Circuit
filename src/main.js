@@ -547,7 +547,8 @@ function makeTrait(label, value) {
         trait.className = "trait-stat-row";
         trait.innerHTML = `<span class="stat-val">${num}</span><span class="stat-pips" aria-hidden="true">${pips}</span>`;
     } else {
-        trait.textContent = value;
+        const text = String(value || "").trim();
+        trait.textContent = text ? text[0].toLocaleUpperCase("en-GB") + text.slice(1) : "";
     }
     card.append(head, trait);
     return card;

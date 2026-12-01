@@ -408,7 +408,7 @@ const PETE_ROSTER = [
         name: "Pigeon Pete",
         title: "Alleyway Featherweight",
         silhouette: "pigeon",
-        visualLook: "a scarred street-pigeon boxer in green track shorts with taped wing knuckles and yellow eyes",
+        visualLook: "A scarred street-pigeon boxer in green track shorts with taped wing knuckles and yellow eyes.",
         habit: "Darts in fast early, then gets rattled when crowded past round three.",
         stats: { power: 5, speed: 6, guard: 4 },
         moves: [
@@ -423,7 +423,7 @@ const PETE_ROSTER = [
         name: "Prawn Pete",
         title: "Dockside Crustacean",
         silhouette: "prawn",
-        visualLook: "an upright dockyard prawn pugilist in a waxed apron with thick shell-plated boxing mitts",
+        visualLook: "An upright dockyard prawn pugilist in a waxed apron with thick shell-plated boxing mitts.",
         habit: "Hides behind heavy shell wraps early, then snaps wild claws once dented.",
         stats: { power: 5, speed: 4, guard: 6 },
         moves: [
@@ -438,7 +438,7 @@ const PETE_ROSTER = [
         name: "Postbox Pete",
         title: "Cast-Iron Pillar",
         silhouette: "postbox",
-        visualLook: "a dented red British cast-iron pillar box in canvas shorts with brass-rimmed eye slits and oxblood gloves",
+        visualLook: "A dented red British cast-iron pillar box in canvas shorts with brass-rimmed eye slits and oxblood gloves.",
         habit: "Plants heavy iron feet behind a high guard; loses balance against feints.",
         stats: { power: 6, speed: 2, guard: 7 },
         moves: [
@@ -453,7 +453,7 @@ const PETE_ROSTER = [
         name: "Boiler-Suit Pete",
         title: "Cellar Stoker",
         silhouette: "boiler",
-        visualLook: "a soot-streaked furnace stoker wearing a brass diving-style boiler hood, greasy overalls and wrench-taped gloves",
+        visualLook: "A soot-streaked furnace stoker wearing a brass diving-style boiler hood, greasy overalls and wrench-taped gloves.",
         habit: "Swings wrench-heavy hooks early, then fades fast once his steam runs thin.",
         stats: { power: 7, speed: 4, guard: 4 },
         moves: [
@@ -468,7 +468,7 @@ const PETE_ROSTER = [
         name: "Turnstile Pete",
         title: "Brass Gatekeeper",
         silhouette: "turnstile",
-        visualLook: "a grim station gatekeeper with a brass turnstile bar across his chest, ticket punch gloves and a flat cap",
+        visualLook: "A grim station gatekeeper with a brass turnstile bar across his chest, ticket punch gloves and a flat cap.",
         habit: "Reads straight punches and counters cleanly; hates messy corner tricks.",
         stats: { power: 4, speed: 6, guard: 5 },
         moves: [
@@ -483,7 +483,7 @@ const PETE_ROSTER = [
         name: "Kettle-Drum Pete",
         title: "Tin-Hat Rattler",
         silhouette: "kettledrum",
-        visualLook: "a barrel-chested brass-band bruiser wearing a copper kettledrum belt, tin helmet and felt-padded mallets",
+        visualLook: "A barrel-chested brass-band bruiser wearing a copper kettledrum belt, tin helmet and felt-padded mallets.",
         habit: "Drums erratic tempo shifts and hits harder the more bruises he collects.",
         stats: { power: 6, speed: 5, guard: 4 },
         moves: [

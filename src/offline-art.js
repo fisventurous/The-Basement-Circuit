@@ -74,9 +74,80 @@ const peteDetails = {
     bramble: '<path fill="#dfbbd4" d="m99 106 13 8 10-3 7 7-6 9-10-5-12 2z"/><path fill="#e3cfaa" d="m60 154 15 5-5 9-15-4z"/>',
 };
 
-export function petePortrait(variant, kit) {
+const peteBodyVariants = {
+    prawn: ({ dark, feather, light, sheen, glove }) => `
+        <ellipse cx="111" cy="215" rx="84" ry="9" fill="#16111b" opacity=".72"/>
+        <path d="M36 168Q23 100 69 61q41-35 98-3 37 32 35 110z" fill="${sheen}" opacity=".29"/>
+        <g stroke="#201d28" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+            <path fill="none" stroke="${light}" stroke-width="3" d="M97 38Q62 14 40 28M127 36Q160 10 184 22"/>
+            <path fill="${dark}" d="M74 166l-10 38-20 8 4 8h34l10-32 22 2 10 30h34l4-9-18-10-8-35z"/>
+            <path fill="${feather}" d="M62 88q10-44 50-48 44 2 52 46l-12 72-38 14-42-12z"/>
+            <path fill="${light}" d="M76 76l74-4-5 20-64 4zm4 32l66-3-5 19-57 3zm6 30l54-2-4 17-46 2z"/>
+            <path fill="${dark}" d="M98 48q14-12 28 0l-6 18h-16z"/>
+            <circle cx="98" cy="54" r="4" fill="#1d1822"/><circle cx="128" cy="54" r="4" fill="#1d1822"/>
+            <path fill="${glove}" d="M38 118q-18-12-8-30 14-16 34 2l16 24-18 22z"/>
+            <path fill="${glove}" d="M150 112q14-26 36-14 14 14-2 34l-24 14-20-16z"/>
+        </g>`,
+    postbox: ({ dark, feather, light, sheen, glove }) => `
+        <ellipse cx="111" cy="215" rx="84" ry="9" fill="#16111b" opacity=".72"/>
+        <path d="M40 172Q32 82 110 46q78 36 72 126z" fill="${sheen}" opacity=".26"/>
+        <g stroke="#201d28" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+            <path fill="${dark}" d="M78 176v32H54l4 8h40v-38h24v38h40l4-8h-24v-32z"/>
+            <path fill="#b93e32" d="M64 62q0-34 46-36 46 2 46 36v116H64z"/>
+            <path fill="#8e2c24" d="M56 58q54-12 108 0l4 13H52z"/>
+            <path fill="${dark}" d="M78 86h64v14H78z"/>
+            <path fill="#f4d898" stroke-width="2" d="M88 90h14l-2 6H88zm30 0h14v6h-12z"/>
+            <path fill="${light}" d="M84 114h52v34H84z"/>
+            <path fill="none" stroke="${dark}" stroke-width="2" d="M92 124h36m-36 10h24"/>
+            <path fill="${glove}" d="M40 120q-12 14 2 28l22 2 6-26zm138 0l-28 4 6 26 22-2q14-14 0-28z"/>
+        </g>`,
+    boiler: ({ dark, feather, light, sheen, glove }) => `
+        <ellipse cx="111" cy="215" rx="84" ry="9" fill="#16111b" opacity=".72"/>
+        <path d="M36 168Q23 92 74 52q46-30 94 2 34 36 30 114z" fill="${sheen}" opacity=".28"/>
+        <g stroke="#201d28" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+            <path fill="${dark}" d="M70 166l-14 42H38l4 8h42l12-34h28l12 34h42l4-8h-18l-14-42z"/>
+            <path fill="${feather}" d="M58 98q12-16 52-16t52 16l10 68-62 12-62-12z"/>
+            <path fill="#c48a47" d="M74 44q8-24 36-24t36 24l4 42H70z"/>
+            <circle cx="94" cy="60" r="10" fill="${light}"/><circle cx="128" cy="60" r="10" fill="${light}"/>
+            <path fill="${dark}" d="M90 58h8v5h-8zm34 0h8v5h-8z"/>
+            <path fill="none" stroke="${light}" stroke-width="3" d="M78 108v52m64-52v52m-64 16h64"/>
+            <path fill="${glove}" d="M36 128q-12-10-4-24l24-6 18 22-14 22zm148 0l-24 14-14-22 18-22 24 6q8 14-4 24z"/>
+        </g>`,
+    turnstile: ({ dark, feather, light, sheen, glove }) => `
+        <ellipse cx="111" cy="215" rx="84" ry="9" fill="#16111b" opacity=".72"/>
+        <path d="M36 168Q25 94 72 56q44-32 96 4 32 32 28 108z" fill="${sheen}" opacity=".27"/>
+        <g stroke="#201d28" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+            <path fill="${dark}" d="M74 164l-12 44H40l6 8h38l12-36h28l12 36h38l6-8h-22l-12-44z"/>
+            <path fill="${feather}" d="M66 90l44-8 44 8 10 74-54 10-54-10z"/>
+            <path fill="${light}" d="M84 48q26-18 52 0l-4 36H88z"/>
+            <path fill="${dark}" d="M78 44q32-18 66-2l18 6-24 8H82z"/>
+            <path fill="#d8a94c" d="M60 122h100v14H60z"/>
+            <circle cx="110" cy="129" r="12" fill="#e8c468"/>
+            <path fill="${glove}" d="M36 116q-10 14 4 28l24 2 6-24zm148 0l-34 6 6 24 24-2q14-14 4-28z"/>
+        </g>`,
+    kettledrum: ({ dark, feather, light, sheen, glove }) => `
+        <ellipse cx="111" cy="215" rx="84" ry="9" fill="#16111b" opacity=".72"/>
+        <path d="M36 168Q22 96 72 54q44-32 96 2 34 34 30 112z" fill="${sheen}" opacity=".28"/>
+        <g stroke="#201d28" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+            <path fill="${dark}" d="M74 170l-12 38H40l4 8h40l12-34h28l12 34h40l4-8h-22l-12-38z"/>
+            <path fill="#c87b4b" d="M48 112q62 18 124 0l-10 56q-52 16-104 0z"/>
+            <ellipse cx="110" cy="112" rx="62" ry="14" fill="${light}"/>
+            <path fill="${feather}" d="M82 52q28-18 56 0l-4 42H86z"/>
+            <path fill="#8b96a6" d="M74 52q36-28 72 0l8 8H66z"/>
+            <path fill="${glove}" d="M36 96l18 28-14 14-20-26zm148 0l16 16-20 26-14-14z"/>
+            <circle cx="32" cy="90" r="10" fill="#f3e0b8"/><circle cx="188" cy="90" r="10" fill="#f3e0b8"/>
+        </g>`,
+};
+
+export function petePortrait(variant, silhouetteOrKit = "pigeon") {
     const { id, dark, feather, light, sheen, glove, head } = variant;
-    return `<svg class="offline-portrait" data-portrait="${id}" data-kit="${kit || ""}" viewBox="0 0 220 230" aria-hidden="true">
+    const isLegacyKit = ["canal", "roof", "sunday"].includes(silhouetteOrKit);
+    const silhouette = isLegacyKit ? "pigeon" : (peteBodyVariants[silhouetteOrKit] ? silhouetteOrKit : "pigeon");
+    const kitAttr = isLegacyKit ? `data-kit="${silhouetteOrKit}"` : `data-silhouette="${silhouette}"`;
+    if (silhouette !== "pigeon") {
+        return `<svg class="offline-portrait" data-portrait="${id}" ${kitAttr} viewBox="0 0 220 230" aria-hidden="true">${peteBodyVariants[silhouette](variant)}</svg>`;
+    }
+    return `<svg class="offline-portrait" data-portrait="${id}" ${kitAttr} viewBox="0 0 220 230" aria-hidden="true">
         <ellipse cx="111" cy="215" rx="84" ry="9" fill="#16111b" opacity=".72"/>
         <path d="M36 168Q23 100 69 61q41-35 98-3 37 32 35 110z" fill="${sheen}" opacity=".29"/>
         <g stroke="#201d28" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
@@ -95,7 +166,7 @@ export function petePortrait(variant, kit) {
             <path fill="${feather}" d="M76 112q-20-4-35 13l-11 17 12 16 32 3 28-23z"/>
             <path fill="none" stroke="${light}" stroke-width="3" opacity=".7" d="m48 128 32 8m-39-1 33 8m-30 1 20 5"/>
             ${peteDetails[id]}
-            <g class="portrait-tell">${peteKit[kit] ?? ""}</g>
+            <g class="portrait-tell">${isLegacyKit ? (peteKit[silhouetteOrKit] ?? "") : ""}</g>
             <path fill="${glove}" d="M157 132q-8-9-18-3-13 8-4 22l19 11 17 1 18-14q13-13 4-26-16-15-36 9z"/>
             <path fill="none" stroke="${light}" stroke-width="2" opacity=".82" d="M169 129q10-6 17 0m-19 8 14 3m-30 14 12-14m-7 16 10-12m-95 63 10-3m40 3 10-3"/>
         </g>
